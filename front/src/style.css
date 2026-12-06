@@ -25,7 +25,7 @@
   --el-border-radius-base: 0px;
   --el-border-radius-small: 0px;
   --el-border-radius-round: 0px;
-  --el-border-radius-circle: 0px;
+  --el-border-radius-circle: 100%;
   --el-font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
     'Segoe UI', Roboto, sans-serif;
 
@@ -148,6 +148,10 @@ p {
 .el-pagination button,
 .el-pager li {
   border-radius: 0px !important;
+}
+.el-button.is-circle,
+.el-switch__action {
+  border-radius: 100% !important;
 }
 .el-tabs__item {
   font-size: 14px;

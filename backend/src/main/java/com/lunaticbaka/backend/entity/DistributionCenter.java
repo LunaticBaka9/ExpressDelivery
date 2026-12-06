@@ -48,6 +48,24 @@ public class DistributionCenter implements Serializable {
     private Double coordY;
 
     /**
+     * 真实地图经度（预留扩展位，暂不落库以兼容现有表结构）
+     */
+    @TableField(exist = false)
+    private Double longitude;
+
+    /**
+     * 真实地图纬度（预留扩展位，暂不落库以兼容现有表结构）
+     */
+    @TableField(exist = false)
+    private Double latitude;
+
+    /**
+     * 坐标系类型（SIMULATED / WGS84 / GCJ02，预留扩展位）
+     */
+    @TableField(exist = false)
+    private String coordType;
+
+    /**
      * 最大仓储容量（件）
      */
     private Integer maxCapacity;

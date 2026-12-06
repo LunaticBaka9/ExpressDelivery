@@ -19,6 +19,7 @@ import { usePlanRunner } from '../composables/use-plan-runner.js'
 import { usePathSearch } from '../composables/use-path-search.js'
 import { useLayoutScroll } from '../composables/use-layout-scroll.js'
 import { createSampleScenario } from '../features/plan/sample-scenario.js'
+import { analyzeUndirectedConnectivity } from '../domain/plan/plan-validator.js'
 import { formatDistance } from '../utils/formatters.js'
 import ReferenceSelector from '../components/plan/ReferenceSelector.vue'
 import AlgorithmSettings from '../components/plan/AlgorithmSettings.vue'
@@ -31,10 +32,11 @@ import PlanResultPanel from '../components/plan/PlanResultPanel.vue'
 const services = useServices()
 const scrollToTop = useLayoutScroll()
 
-/** 基础参考数据（中心 / 商家 / 商品），供场景导入使用 */
+/** 基础参考数据（中心 / 商家 / 商品 / 道路），供场景导入使用 */
 const {
   centers,
   merchants,
+  roads,
   loading: referenceLoading,
   error: referenceError,
   load: loadReference,
@@ -42,6 +44,7 @@ const {
   centersApi: services.centers,
   merchantsApi: services.merchants,
   productsApi: services.products,
+  roadsApi: services.roads,
 })
 
 /** 场景编辑状态与行为 */
@@ -63,6 +66,8 @@ const {
   selectCenter,
   selectMerchants,
   regenerateEdges,
+  addEdge,
+  removeEdge,
   updateNode,
   updateEdge,
   updateVehicle,
@@ -105,12 +110,15 @@ const totalWeight = computed(() =>
 const totalCapacity = computed(() =>
   vehicles.value.reduce((sum, vehicle) => sum + Number(vehicle.maxLoad || 0), 0),
 )
+const connectivity = computed(() =>
+  analyzeUndirectedConnectivity(nodes.value, edges.value, centerNo.value),
+)
 
 /** 拉取基础数据成功后自动生成场景 */
 async function loadReferenceData() {
   const response = await loadReference()
   if (response.ok) {
-    applyReferenceData(centers.value, merchants.value)
+    applyReferenceData(centers.value, merchants.value, roads.value)
   }
 }
 
@@ -133,7 +141,21 @@ function handleSample() {
 
 function handleRegenerateEdges() {
   regenerateEdges()
-  ElMessage.success('已按站点坐标重新生成全连接路网')
+  ElMessage.success('已按站点坐标重新生成稀疏双向无向路网')
+}
+
+function handleAddEdge(payload) {
+  const res = addEdge(payload)
+  if (!res.ok) {
+    ElMessage.warning(res.message)
+    return
+  }
+  ElMessage.success(`已添加双向无向道路 ${payload.fromNo} ↔ ${payload.toNo}`)
+}
+
+function handleRemoveEdge(index) {
+  removeEdge(index)
+  ElMessage.info('已移除该条道路')
 }
 
 function handleReset() {
@@ -244,13 +266,17 @@ function handleVehicleUpdate({ index, patch }) {
             <el-card shadow="never" class="panel-card">
               <template #header>
                 <div class="card-header">
-                  <span>⑤ 模拟路网</span>
-                  <span class="card-header__hint">按坐标自动生成全连接图</span>
+                  <span>⑤ 双向无向路网</span>
+                  <span class="card-header__hint">支持通车/封路切换与自定义道路</span>
                 </div>
               </template>
               <EdgeTableEditor
                 :edges="edges"
+                :nodes="nodes"
+                :connectivity="connectivity"
                 @update-edge="({ index, patch }) => updateEdge(index, patch)"
+                @add-edge="handleAddEdge"
+                @remove-edge="handleRemoveEdge"
                 @regenerate="handleRegenerateEdges"
               />
             </el-card>
@@ -318,6 +344,7 @@ function handleVehicleUpdate({ index, patch }) {
       <el-tab-pane label="② 最短路径" name="search">
         <PathSearchPanel
           :nodes="nodes"
+          :edges="edges"
           :loading="searching"
           :result="searchResult"
           :error="searchError"
@@ -326,7 +353,7 @@ function handleVehicleUpdate({ index, patch }) {
       </el-tab-pane>
 
       <el-tab-pane label="③ 规划结果" name="result">
-        <PlanResultPanel :result="result" :nodes="nodes" :loading="running" />
+        <PlanResultPanel :result="result" :nodes="nodes" :edges="edges" :loading="running" />
       </el-tab-pane>
     </el-tabs>
   </div>

@@ -14,22 +14,22 @@
  */
 
 export function createProductApi(http) {
-  return {
-    /** @param {{ merchantId?: number, category?: string }} [params] */
-    list(params = {}) {
-      return http.get('/products', { params })
-    },
-    getById(id) {
-      return http.get(`/products/${id}`)
-    },
-    create(payload) {
-      return http.post('/products', payload)
-    },
-    update(id, payload) {
-      return http.put(`/products/${id}`, payload)
-    },
-    remove(id) {
-      return http.delete(`/products/${id}`)
-    },
-  }
+    return {
+        /** @param {{ merchantId?: number, category?: string }} [params] */
+        list(params = {}) {
+            return http.get("/products", { params });
+        },
+        getById(id) {
+            return http.get(`/products/${id}`);
+        },
+        create(payload) {
+            return http.post("/products", payload);
+        },
+        update(id, payload) {
+            return http.put(`/products/${id}`, payload);
+        },
+        remove(id) {
+            return http.delete(`/products/${id}`);
+        },
+    };
 }

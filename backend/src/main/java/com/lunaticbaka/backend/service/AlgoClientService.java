@@ -34,16 +34,20 @@ public class AlgoClientService {
                 .build();
     }
 
-    public Map<String, Object> searchPath(Map<String, Object> requestBody) {
+    public Map<String, Object> searchPath(Object requestBody) {
         return postForMap("/api/algo/search", requestBody);
     }
 
-    public Map<String, Object> runPlan(Map<String, Object> requestBody) {
+    public Map<String, Object> checkConnectivity(Object requestBody) {
+        return postForMap("/api/algo/connectivity", requestBody);
+    }
+
+    public Map<String, Object> runPlan(Object requestBody) {
         return postForMap("/api/algo/plan", requestBody);
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> postForMap(String uri, Map<String, Object> requestBody) {
+    private Map<String, Object> postForMap(String uri, Object requestBody) {
         try {
             return restClient.post()
                     .uri(uri)

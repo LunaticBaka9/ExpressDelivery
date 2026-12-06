@@ -14,22 +14,22 @@
  */
 
 export function createMerchantApi(http) {
-  return {
-    /** @param {{ centerId?: number }} [params] */
-    list(params = {}) {
-      return http.get('/merchants', { params })
-    },
-    getById(id) {
-      return http.get(`/merchants/${id}`)
-    },
-    create(payload) {
-      return http.post('/merchants', payload)
-    },
-    update(id, payload) {
-      return http.put(`/merchants/${id}`, payload)
-    },
-    remove(id) {
-      return http.delete(`/merchants/${id}`)
-    },
-  }
+    return {
+        /** @param {{ centerId?: number }} [params] */
+        list(params = {}) {
+            return http.get("/merchants", { params });
+        },
+        getById(id) {
+            return http.get(`/merchants/${id}`);
+        },
+        create(payload) {
+            return http.post("/merchants", payload);
+        },
+        update(id, payload) {
+            return http.put(`/merchants/${id}`, payload);
+        },
+        remove(id) {
+            return http.delete(`/merchants/${id}`);
+        },
+    };
 }

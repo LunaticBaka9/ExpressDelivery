@@ -1,18 +1,7 @@
 /**
- * 模块职责：把站点坐标与路线序列转换为 SVG 路线图模型（纯函数，含坐标投影）。
- *
- * 使用方式：
- *   const map = buildRouteMapModel({ nodes, routes, width: 760, height: 380 })
- *   // map.sites / map.polylines / map.width / map.height 直接交给 <RouteMap :map="map" />
- *
- * 坐标约定：
- *   - 输入坐标是模拟路网的平面坐标（x 向东、y 向北）；
- *   - 输出做等比缩放并翻转 y 轴以适配 SVG 画布（SVG y 向下）。
- *
- * 说明：只计算几何，不关心配色与标签样式（由 RouteMap 组件决定）。
+ * 模块职责：把站点坐标、无向道路边与路线序列转换为 SVG 路线图模型（纯函数，含坐标投影）。
  */
 
-/** 判断坐标有效 */
 function isValidPoint(site) {
   return (
     Number.isFinite(Number(site?.coordX)) &&
@@ -22,14 +11,13 @@ function isValidPoint(site) {
   )
 }
 
-/** 等比投影到画布，y 轴翻转 */
 function projectPoints(points, { width, height, padding }) {
   if (points.length === 0) {
     return { projected: [], scale: 1, bounds: null }
   }
 
-  const xs = points.map((point) => point.coordX)
-  const ys = points.map((point) => point.coordY)
+  const xs = points.map((point) => Number(point.coordX))
+  const ys = points.map((point) => Number(point.coordY))
   const minX = Math.min(...xs)
   const maxX = Math.max(...xs)
   const minY = Math.min(...ys)
@@ -42,31 +30,52 @@ function projectPoints(points, { width, height, padding }) {
 
   const projected = points.map((point) => ({
     ...point,
-    x: offsetX + (point.coordX - minX) * scale,
-    // 翻转 y 轴：路网坐标“北上”，SVG 坐标“向下”
-    y: height - (offsetY + (point.coordY - minY) * scale),
+    x: offsetX + (Number(point.coordX) - minX) * scale,
+    y: height - (offsetY + (Number(point.coordY) - minY) * scale),
   }))
 
   return { projected, scale, bounds: { minX, maxX, minY, maxY } }
 }
 
 /**
- * 构建路线图模型。
- * @param {{ nodes?: object[], routes?: object[], width?: number, height?: number, padding?: number }} input
+ * 构建路线图模型（含底层无向道路网络、车辆路径折线、以及可选的单条高亮搜索路径）。
  */
 export function buildRouteMapModel({
   nodes = [],
+  edges = [],
   routes = [],
+  highlightPath = [],
   width = 760,
   height = 380,
   padding = 46,
 } = {}) {
   const drawableSites = nodes.filter(isValidPoint)
   const { projected } = projectPoints(drawableSites, { width, height, padding })
-
-  // siteNo -> 投影坐标，供路线折线引用
   const pointMap = new Map(projected.map((point) => [point.siteNo, point]))
 
+  // 底层纯双向无向路网连线（区分通车与封路状态）
+  const roadLines = edges
+    .map((edge) => {
+      const p1 = pointMap.get(edge.fromNo)
+      const p2 = pointMap.get(edge.toNo)
+      if (!p1 || !p2) return null
+      return {
+        fromNo: edge.fromNo,
+        toNo: edge.toNo,
+        x1: p1.x,
+        y1: p1.y,
+        x2: p2.x,
+        y2: p2.y,
+        mx: (p1.x + p2.x) / 2,
+        my: (p1.y + p2.y) / 2,
+        distance: Number(edge.distance ?? 0),
+        status: edge.status === 0 ? 0 : 1,
+        roadLevel: edge.roadLevel || 'NORMAL',
+      }
+    })
+    .filter(Boolean)
+
+  // 规划车辆路线折线（使用包含中转节点的 fullPath）
   const polylines = routes
     .map((route) => {
       const orderedNos = route.fullPath?.length ? route.fullPath : route.stopSequence ?? []
@@ -82,15 +91,29 @@ export function buildRouteMapModel({
         vehicleId: route.vehicleId,
         points,
         path,
-        // 回到中心说明是闭环路线
         closed: points.length > 2 && points[0].siteNo === points[points.length - 1].siteNo,
       }
     })
     .filter(Boolean)
 
+  // 可选的最短路径高亮折线（用于 PathSearchPanel 可视化多跳中转）
+  let highlightPolyline = null
+  const highlightSet = new Set(highlightPath)
+  const startNo = highlightPath[0] ?? null
+  const endNo = highlightPath.length > 1 ? highlightPath[highlightPath.length - 1] : null
+  if (highlightPath.length >= 2) {
+    const pts = highlightPath.map((siteNo) => pointMap.get(siteNo)).filter(Boolean)
+    if (pts.length >= 2) {
+      highlightPolyline = {
+        path: pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),
+      }
+    }
+  }
+
   return {
     width,
     height,
+    roadLines,
     sites: projected.map((point) => ({
       siteNo: point.siteNo,
       siteName: point.siteName,
@@ -98,7 +121,11 @@ export function buildRouteMapModel({
       x: point.x,
       y: point.y,
       isCenter: point.siteType === 'CENTER',
+      isStart: point.siteNo === startNo,
+      isEnd: point.siteNo === endNo,
+      isTransit: highlightSet.has(point.siteNo) && point.siteNo !== startNo && point.siteNo !== endNo,
     })),
     polylines,
+    highlightPolyline,
   }
 }

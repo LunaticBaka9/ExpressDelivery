@@ -16,26 +16,26 @@
  */
 
 export function createCenterApi(http) {
-  return {
-    /** @param {{ activeOnly?: boolean }} [params] 查询参数 */
-    list(params = {}) {
-      return http.get('/centers', { params })
-    },
-    /** @param {number|string} id */
-    getById(id) {
-      return http.get(`/centers/${id}`)
-    },
-    /** @param {object} payload 配送中心字段（name/address/coordX/...） */
-    create(payload) {
-      return http.post('/centers', payload)
-    },
-    /** @param {number|string} id @param {object} payload */
-    update(id, payload) {
-      return http.put(`/centers/${id}`, payload)
-    },
-    /** @param {number|string} id */
-    remove(id) {
-      return http.delete(`/centers/${id}`)
-    },
-  }
+    return {
+        /** @param {{ activeOnly?: boolean }} [params] 查询参数 */
+        list(params = {}) {
+            return http.get("/centers", { params });
+        },
+        /** @param {number|string} id */
+        getById(id) {
+            return http.get(`/centers/${id}`);
+        },
+        /** @param {object} payload 配送中心字段（name/address/coordX/...） */
+        create(payload) {
+            return http.post("/centers", payload);
+        },
+        /** @param {number|string} id @param {object} payload */
+        update(id, payload) {
+            return http.put(`/centers/${id}`, payload);
+        },
+        /** @param {number|string} id */
+        remove(id) {
+            return http.delete(`/centers/${id}`);
+        },
+    };
 }

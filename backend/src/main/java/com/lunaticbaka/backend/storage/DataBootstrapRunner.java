@@ -3,10 +3,12 @@ package com.lunaticbaka.backend.storage;
 import com.lunaticbaka.backend.entity.DistributionCenter;
 import com.lunaticbaka.backend.entity.Merchant;
 import com.lunaticbaka.backend.entity.Product;
+import com.lunaticbaka.backend.entity.RoadEdge;
 import com.lunaticbaka.backend.entity.User;
 import com.lunaticbaka.backend.service.DistributionCenterService;
 import com.lunaticbaka.backend.service.MerchantService;
 import com.lunaticbaka.backend.service.ProductService;
+import com.lunaticbaka.backend.service.RoadEdgeService;
 import com.lunaticbaka.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +17,9 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,8 +27,9 @@ import java.util.List;
  * hybrid 混合持久化启动引导器
  *
  * <p>程序启动时自动检查：
- * 1) 若数据库对应表为空且 backend/data/*.json 存在已有数据，则从文件读取并导入数据库；
- * 2) 若数据库已有数据，则将最新数据反向同步保存至本地 JSON 数据文件，保持双端一致。
+ * 1) 若 road_edges 表尚未创建，先自动建表；
+ * 2) 若数据库对应表为空且 backend/data/*.json 存在已有数据，则从文件读取并导入数据库；
+ * 3) 若数据库已有数据，则将最新数据反向同步保存至本地 JSON 数据文件，保持双端一致。
  */
 @Slf4j
 @Component
@@ -36,17 +42,48 @@ public class DataBootstrapRunner implements ApplicationRunner {
     private final DistributionCenterService centerService;
     private final MerchantService merchantService;
     private final ProductService productService;
+    private final RoadEdgeService roadEdgeService;
+    private final DataSource dataSource;
 
     @Override
     public void run(ApplicationArguments args) {
         try {
+            ensureRoadEdgesTableExists();
             bootstrapUsers();
             bootstrapCenters();
             bootstrapMerchants();
             bootstrapProducts();
+            bootstrapRoads();
             log.info("[HybridStorage] 启动文件数据加载与同步完成，数据目录: {}", fileStorageService.getDataDir());
         } catch (Exception ex) {
             log.warn("[HybridStorage] 启动自动同步跳过（可能尚未初始化数据库表）: {}", ex.getMessage());
+        }
+    }
+
+    private void ensureRoadEdgesTableExists() {
+        String ddl = """
+                CREATE TABLE IF NOT EXISTS `road_edges` (
+                    `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '路段ID',
+                    `center_id` BIGINT DEFAULT NULL COMMENT '所属配送中心ID',
+                    `from_site_no` VARCHAR(64) NOT NULL COMMENT '端点A站点编号',
+                    `to_site_no` VARCHAR(64) NOT NULL COMMENT '端点B站点编号',
+                    `distance` DOUBLE NOT NULL COMMENT '路段距离(km)',
+                    `base_time_min` DOUBLE DEFAULT NULL COMMENT '基准通行时间(min)',
+                    `status` TINYINT DEFAULT 1 COMMENT '通车状态(1-通车,0-封路)',
+                    `road_level` VARCHAR(32) DEFAULT 'NORMAL' COMMENT '道路等级(预留)',
+                    `traffic_factor` DOUBLE DEFAULT 1.0 COMMENT '路段拥堵系数(预留)',
+                    `geometry_json` TEXT DEFAULT NULL COMMENT '真实道路几何点串JSON(预留)',
+                    `remark` VARCHAR(255) DEFAULT NULL COMMENT '备注',
+                    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                    PRIMARY KEY (`id`),
+                    KEY `idx_road_edges_center_id` (`center_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='双向无向道路表'
+                """;
+        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.execute(ddl);
+        } catch (Exception ex) {
+            log.warn("[HybridStorage] 自动检查 road_edges 表结构失败: {}", ex.getMessage());
         }
     }
 
@@ -121,6 +158,22 @@ public class DataBootstrapRunner implements ApplicationRunner {
             }
         } else {
             fileStorageService.saveProducts(existing);
+        }
+    }
+
+    private void bootstrapRoads() {
+        List<RoadEdge> existing = roadEdgeService.list();
+        if (existing.isEmpty()) {
+            List<RoadEdge> fromFile = fileStorageService.loadRoads();
+            LocalDateTime now = LocalDateTime.now();
+            for (RoadEdge r : fromFile) {
+                r.setId(null);
+                if (r.getCreateTime() == null) r.setCreateTime(now);
+                r.setUpdateTime(now);
+                roadEdgeService.save(r);
+            }
+        } else {
+            fileStorageService.saveRoads(existing);
         }
     }
 }

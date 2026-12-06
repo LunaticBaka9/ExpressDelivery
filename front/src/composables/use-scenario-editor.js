@@ -1,20 +1,16 @@
 /**
- * 模块职责：配送规划场景编辑器状态——配送中心/商家选择、站点表、路网、车队与算法参数。
- *
- * 使用方式：
- *   const scenario = useScenarioEditor()
- *   scenario.applyReferenceData(centers, merchants)  // 用后端基础数据生成场景
- *   scenario.updateNode('M2', { weight: 25 })        // 编辑站点表
- *   scenario.scenarioInput.value                     // 传给 usePlanRunner.run(...)
- *
- * 依赖注入：可选 defaults 参数覆盖默认业务参数（车辆数、载重、商家默认重量等）。
- * 分层说明：本模块不含任何 UI 与网络请求，只维护编辑状态并调用领域工厂生成模型。
+ * 模块职责：配送规划场景编辑器状态——配送中心/商家选择、站点表、纯双向无向路网、车队与算法参数。
  */
 
 import { computed, ref } from 'vue'
 import { appConfig } from '../config/app-config.js'
 import { MAX_VEHICLES } from '../features/plan/constants.js'
-import { buildCompleteGraphEdges } from '../domain/plan/edge-factory.js'
+import {
+  buildSparseRoadNetworkEdges,
+  computeEuclideanDistance,
+  createRoadEdge,
+  undirectedEdgeKey,
+} from '../domain/plan/edge-factory.js'
 import {
   buildVehicles,
   createVehicle,
@@ -26,9 +22,6 @@ import {
   hasCoordinate,
 } from '../domain/plan/site-factory.js'
 
-/**
- * @param {{ defaults?: object }} [options] 覆盖 appConfig.planDefaults 的业务默认值
- */
 export function useScenarioEditor({ defaults } = {}) {
   const base = appConfig.planDefaults
   const settings = {
@@ -37,7 +30,6 @@ export function useScenarioEditor({ defaults } = {}) {
     environment: { ...base.environment, ...(defaults?.environment ?? {}) },
   }
 
-  /** 场景节点（第一个为配送中心），字段与算法服务 NodeDTO 的 camelCase 版本一致 */
   const nodes = ref([])
   const edges = ref([])
   const vehicles = ref([])
@@ -49,14 +41,11 @@ export function useScenarioEditor({ defaults } = {}) {
   const enablePrediction = ref(settings.enablePrediction)
   const environment = ref({ ...settings.environment })
 
-  /** 后端基础数据快照与当前选择（用于切换中心时重建场景） */
-  const reference = ref({ centers: [], merchants: [], centerId: null, merchantIds: [] })
-  /** 当前场景是否来自内置示例数据 */
+  const reference = ref({ centers: [], merchants: [], roads: [], centerId: null, merchantIds: [] })
   const isSample = ref(false)
 
   const isLoaded = computed(() => nodes.value.length > 0)
 
-  /** 汇总后的场景输入，供 plan-validator / plan-request 使用 */
   const scenarioInput = computed(() => ({
     centerNo: centerNo.value,
     nodes: nodes.value,
@@ -69,7 +58,43 @@ export function useScenarioEditor({ defaults } = {}) {
     saIterations: saIterations.value,
   }))
 
-  /** 依据 reference 中已选的配送中心与商家重建节点、路网与车队 */
+  function resolvePersistedOrSparseEdges(centerId, sites) {
+    const siteSet = new Set(sites.map((s) => s.siteNo))
+    const persisted = (reference.value.roads ?? []).filter(
+      (r) =>
+        (r.centerId === null || r.centerId === undefined || r.centerId === centerId) &&
+        siteSet.has(r.fromSiteNo) &&
+        siteSet.has(r.toSiteNo) &&
+        r.fromSiteNo !== r.toSiteNo,
+    )
+    if (persisted.length > 0) {
+      const seen = new Set()
+      const mapped = []
+      for (const r of persisted) {
+        const key = undirectedEdgeKey(r.fromSiteNo, r.toSiteNo)
+        if (seen.has(key)) continue
+        seen.add(key)
+        mapped.push(
+          createRoadEdge({
+            id: r.id ?? null,
+            fromNo: r.fromSiteNo,
+            toNo: r.toSiteNo,
+            distance: r.distance,
+            baseTimeMin: r.baseTimeMin,
+            status: r.status ?? 1,
+            speedKmPerMin: settings.vehicleSpeedKmPerMin,
+            roadLevel: r.roadLevel || 'NORMAL',
+            trafficFactor: r.trafficFactor ?? 1.0,
+          }),
+        )
+      }
+      return mapped
+    }
+    return buildSparseRoadNetworkEdges(sites, {
+      speedKmPerMin: settings.vehicleSpeedKmPerMin,
+    })
+  }
+
   function rebuild() {
     const state = reference.value
     const center = state.centers.find((item) => item.id === state.centerId)
@@ -100,9 +125,7 @@ export function useScenarioEditor({ defaults } = {}) {
 
     nodes.value = sites
     centerNo.value = centerSite.siteNo
-    edges.value = buildCompleteGraphEdges(sites, {
-      speedKmPerMin: settings.vehicleSpeedKmPerMin,
-    })
+    edges.value = resolvePersistedOrSparseEdges(center.id, sites)
     vehicles.value = buildVehicles({
       count: center.vehicleCount || settings.vehicleCount,
       maxLoad: center.defaultVehicleLoad || settings.vehicleMaxLoad,
@@ -110,19 +133,16 @@ export function useScenarioEditor({ defaults } = {}) {
     })
   }
 
-  /**
-   * 使用后端基础数据初始化场景：默认选择第一个运营中的中心及其名下商家。
-   * @param {object[]} centers 配送中心列表
-   * @param {object[]} merchants 商家列表
-   */
-  function applyReferenceData(centers = [], merchants = []) {
+  function applyReferenceData(centers = [], merchants = [], roads = []) {
     const centerList = Array.isArray(centers) ? centers : []
     const merchantList = Array.isArray(merchants) ? merchants : []
+    const roadList = Array.isArray(roads) ? roads : []
     const center = centerList.find((item) => item.status === 1) ?? centerList[0] ?? null
 
     reference.value = {
       centers: centerList,
       merchants: merchantList,
+      roads: roadList,
       centerId: center?.id ?? null,
       merchantIds: [],
     }
@@ -136,7 +156,6 @@ export function useScenarioEditor({ defaults } = {}) {
       return
     }
 
-    // 优先选择归属该中心（或未归属中心）且具备坐标的商家
     reference.value.merchantIds = merchantList
       .filter(
         (merchant) =>
@@ -149,7 +168,6 @@ export function useScenarioEditor({ defaults } = {}) {
     rebuild()
   }
 
-  /** 切换配送中心：重新选择该中心名下商家并重建场景 */
   function selectCenter(centerId) {
     const state = reference.value
     state.centerId = centerId
@@ -164,41 +182,76 @@ export function useScenarioEditor({ defaults } = {}) {
     rebuild()
   }
 
-  /** 更新选中的配送点集合 */
   function selectMerchants(merchantIds = []) {
     reference.value.merchantIds = [...merchantIds]
     rebuild()
   }
 
-  /** 依据当前站点坐标重新生成全连接路网 */
+  /** 依据当前站点坐标重新生成稀疏双向无向路网（非全连接） */
   function regenerateEdges() {
-    edges.value = buildCompleteGraphEdges(nodes.value, {
+    edges.value = buildSparseRoadNetworkEdges(nodes.value, {
       speedKmPerMin: settings.vehicleSpeedKmPerMin,
     })
   }
 
-  /** 编辑单个站点字段（重量、优先级、时间窗等） */
+  /** 新增一条双向无向道路，若无向边已存在则拒绝重复添加 */
+  function addEdge({ fromNo, toNo, distance, status = 1 } = {}) {
+    if (!fromNo || !toNo || fromNo === toNo) {
+      return { ok: false, message: '请选择两个不同的站点' }
+    }
+    const key = undirectedEdgeKey(fromNo, toNo)
+    if (edges.value.some((e) => undirectedEdgeKey(e.fromNo, e.toNo) === key)) {
+      return { ok: false, message: `无向道路 ${fromNo} <-> ${toNo} 已存在` }
+    }
+    const nodeMap = new Map(nodes.value.map((n) => [n.siteNo, n]))
+    const u = nodeMap.get(fromNo)
+    const v = nodeMap.get(toNo)
+    const dist =
+      Number(distance) > 0
+        ? Number(distance)
+        : u && v
+          ? Math.max(0.5, computeEuclideanDistance(u, v))
+          : 1.0
+
+    edges.value = [
+      ...edges.value,
+      createRoadEdge({
+        fromNo,
+        toNo,
+        distance: dist,
+        status,
+        speedKmPerMin: settings.vehicleSpeedKmPerMin,
+      }),
+    ]
+    return { ok: true }
+  }
+
+  function removeEdge(index) {
+    edges.value = edges.value.filter((_, itemIndex) => itemIndex !== index)
+  }
+
   function updateNode(siteNo, patch = {}) {
     const target = nodes.value.find((node) => node.siteNo === siteNo)
     if (!target) return
     Object.assign(target, patch)
   }
 
-  /** 编辑某条路段字段（当前主要允许调整距离） */
   function updateEdge(index, patch = {}) {
     const target = edges.value[index]
     if (!target) return
-    Object.assign(target, patch)
+    Object.assign(target, { ...patch, bidirectional: true })
+    if (patch.distance !== undefined && patch.baseTimeMin === undefined && Number(patch.distance) > 0) {
+      const speed = settings.vehicleSpeedKmPerMin > 0 ? settings.vehicleSpeedKmPerMin : 0.5
+      target.baseTimeMin = Math.round((Number(patch.distance) / speed) * 100) / 100
+    }
   }
 
-  /** 编辑某辆车的载重 / 速度 */
   function updateVehicle(index, patch = {}) {
     const target = vehicles.value[index]
     if (!target) return
     Object.assign(target, patch)
   }
 
-  /** 新增车辆（受最大车辆数限制） */
   function addVehicle() {
     if (vehicles.value.length >= MAX_VEHICLES) return
     vehicles.value = [
@@ -211,31 +264,25 @@ export function useScenarioEditor({ defaults } = {}) {
     ]
   }
 
-  /** 删除车辆（至少保留一辆） */
   function removeVehicle(index) {
     if (vehicles.value.length <= 1) return
     vehicles.value = vehicles.value.filter((_, itemIndex) => itemIndex !== index)
   }
 
-  /** 清空场景（保留算法参数） */
   function reset() {
     nodes.value = []
     edges.value = []
     vehicles.value = []
     centerNo.value = ''
     isSample.value = false
-    reference.value = { centers: [], merchants: [], centerId: null, merchantIds: [] }
+    reference.value = { centers: [], merchants: [], roads: [], centerId: null, merchantIds: [] }
   }
 
-  /**
-   * 应用内置示例场景（用于后端无数据时的演示）。
-   * @param {{ centerNo: string, nodes: object[], edges: object[], vehicles: object[], environment?: object, algorithm?: string }} sample
-   */
   function applySample(sample) {
     if (!sample) return
     centerNo.value = sample.centerNo
     nodes.value = (sample.nodes ?? []).map((node) => ({ ...node }))
-    edges.value = (sample.edges ?? []).map((edge) => ({ ...edge }))
+    edges.value = (sample.edges ?? []).map((edge) => ({ ...edge, bidirectional: true }))
     vehicles.value = (sample.vehicles ?? []).map((vehicle) => ({ ...vehicle }))
     if (sample.environment) environment.value = { ...environment.value, ...sample.environment }
     if (sample.algorithm) algorithm.value = sample.algorithm
@@ -244,7 +291,6 @@ export function useScenarioEditor({ defaults } = {}) {
   }
 
   return {
-    // 状态
     nodes,
     edges,
     vehicles,
@@ -258,11 +304,12 @@ export function useScenarioEditor({ defaults } = {}) {
     isSample,
     isLoaded,
     scenarioInput,
-    // 行为
     applyReferenceData,
     selectCenter,
     selectMerchants,
     regenerateEdges,
+    addEdge,
+    removeEdge,
     updateNode,
     updateEdge,
     updateVehicle,

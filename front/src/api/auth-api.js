@@ -7,21 +7,21 @@
  */
 
 export function createAuthApi(http) {
-  return {
-    login(credentials) {
-      return http.post('/auth/login', credentials)
-    },
-    register(payload) {
-      return http.post('/auth/register', payload)
-    },
-    logout() {
-      return http.post('/auth/logout')
-    },
-    me() {
-      return http.get('/auth/me')
-    },
-    updateProfile(payload) {
-      return http.put('/auth/profile', payload)
-    },
-  }
+    return {
+        login(credentials) {
+            return http.post("/auth/login", credentials);
+        },
+        register(payload) {
+            return http.post("/auth/register", payload);
+        },
+        logout() {
+            return http.post("/auth/logout");
+        },
+        me() {
+            return http.get("/auth/me");
+        },
+        updateProfile(payload) {
+            return http.put("/auth/profile", payload);
+        },
+    };
 }

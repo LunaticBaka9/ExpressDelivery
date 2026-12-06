@@ -1,14 +1,5 @@
 /**
  * 模块职责：把算法服务返回的 snake_case 响应归一化为前端友好的 camelCase 视图模型。
- *
- * 使用方式：
- *   const result = normalizePlanResult(rawResponse)   // rawResponse 来自 planApi.runPlan
- *   const search = normalizeSearchResult(rawResponse) // 来自 planApi.searchPath
- *
- * 设计说明：
- *   - 后端字段命名变化只需改这里，页面组件不受影响；
- *   - 缺失字段给出安全默认值，避免渲染时报 undefined；
- *   - 纯函数，不修改入参。
  */
 
 function toNumber(value, fallback = 0) {
@@ -16,7 +7,18 @@ function toNumber(value, fallback = 0) {
   return Number.isFinite(num) ? num : fallback
 }
 
-/** 规则报告归一化 */
+function normalizeGraphSummary(summary) {
+  if (!summary || typeof summary !== 'object') return null
+  return {
+    vertexCount: toNumber(summary.vertex_count),
+    openEdgeCount: toNumber(summary.open_edge_count),
+    closedEdgeCount: toNumber(summary.closed_edge_count),
+    connected: Boolean(summary.connected),
+    matrixSymmetric: summary.matrix_symmetric !== false,
+    unreachableSites: Array.isArray(summary.unreachable_sites) ? [...summary.unreachable_sites] : [],
+  }
+}
+
 function normalizeRuleReport(report) {
   if (!report || typeof report !== 'object') {
     return { feasible: true, totalPenalty: 0, summary: '未返回规则校验报告。', violations: [] }
@@ -36,7 +38,6 @@ function normalizeRuleReport(report) {
   }
 }
 
-/** 单车路线归一化 */
 function normalizeRoute(route) {
   const stopSequence = Array.isArray(route.stop_sequence) ? route.stop_sequence : []
   const fullPath = Array.isArray(route.full_path) && route.full_path.length > 0 ? route.full_path : stopSequence
@@ -53,10 +54,6 @@ function normalizeRoute(route) {
   }
 }
 
-/**
- * 配送规划响应归一化。
- * @param {object} raw 算法服务 PlanResponse
- */
 export function normalizePlanResult(raw) {
   if (!raw || typeof raw !== 'object') return null
   return {
@@ -67,20 +64,35 @@ export function normalizePlanResult(raw) {
     convergenceHistory: (raw.convergence_history ?? []).map((value) => toNumber(value)),
     predictedTrafficFactor: toNumber(raw.predicted_traffic_factor, 1),
     ruleReport: normalizeRuleReport(raw.rule_report),
+    graphSummary: normalizeGraphSummary(raw.graph_summary),
   }
 }
 
-/**
- * 最短路径响应归一化。
- * @param {object} raw 算法服务 SearchResponse
- */
 export function normalizeSearchResult(raw) {
   if (!raw || typeof raw !== 'object') return null
+  const path = Array.isArray(raw.path) ? [...raw.path] : []
+  const transitNodes = Array.isArray(raw.transit_nodes)
+    ? [...raw.transit_nodes]
+    : path.length > 2
+      ? path.slice(1, -1)
+      : []
+
   return {
     reachable: Boolean(raw.reachable),
     algorithm: raw.algorithm ?? '',
-    path: Array.isArray(raw.path) ? [...raw.path] : [],
+    path,
+    transitNodes,
+    hopCount: toNumber(raw.hop_count, Math.max(0, path.length - 1)),
     totalDistance: toNumber(raw.total_distance, -1),
     totalTimeMin: toNumber(raw.total_time_min, -1),
+    edgeSegments: (raw.edge_segments ?? []).map((seg) => ({
+      fromNo: seg.from_no ?? '',
+      toNo: seg.to_no ?? '',
+      distance: toNumber(seg.distance),
+      timeMin: toNumber(seg.time_min),
+      roadLevel: seg.road_level ?? 'NORMAL',
+      geometry: Array.isArray(seg.geometry) ? seg.geometry : null,
+    })),
+    graphSummary: normalizeGraphSummary(raw.graph_summary),
   }
 }

@@ -14,22 +14,22 @@
  */
 
 export function createUserApi(http) {
-  return {
-    /** @param {{ role?: string }} [params] */
-    list(params = {}) {
-      return http.get('/users', { params })
-    },
-    getById(id) {
-      return http.get(`/users/${id}`)
-    },
-    create(payload) {
-      return http.post('/users', payload)
-    },
-    update(id, payload) {
-      return http.put(`/users/${id}`, payload)
-    },
-    remove(id) {
-      return http.delete(`/users/${id}`)
-    },
-  }
+    return {
+        /** @param {{ role?: string }} [params] */
+        list(params = {}) {
+            return http.get("/users", { params });
+        },
+        getById(id) {
+            return http.get(`/users/${id}`);
+        },
+        create(payload) {
+            return http.post("/users", payload);
+        },
+        update(id, payload) {
+            return http.put(`/users/${id}`, payload);
+        },
+        remove(id) {
+            return http.delete(`/users/${id}`);
+        },
+    };
 }

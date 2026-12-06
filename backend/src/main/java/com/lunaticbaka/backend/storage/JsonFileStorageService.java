@@ -4,6 +4,7 @@ import com.lunaticbaka.backend.common.BusinessException;
 import com.lunaticbaka.backend.entity.DistributionCenter;
 import com.lunaticbaka.backend.entity.Merchant;
 import com.lunaticbaka.backend.entity.Product;
+import com.lunaticbaka.backend.entity.RoadEdge;
 import com.lunaticbaka.backend.entity.User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class JsonFileStorageService {
     public static final String CENTERS_FILE = "centers.json";
     public static final String MERCHANTS_FILE = "merchants.json";
     public static final String PRODUCTS_FILE = "products.json";
+    public static final String ROADS_FILE = "roads.json";
 
     private final Path dataDir;
     private final ObjectMapper objectMapper;
@@ -137,11 +139,19 @@ public class JsonFileStorageService {
         writeList(PRODUCTS_FILE, products);
     }
 
+    public List<RoadEdge> loadRoads() {
+        return readList(ROADS_FILE, new TypeReference<>() {});
+    }
+
+    public void saveRoads(List<RoadEdge> roads) {
+        writeList(ROADS_FILE, roads);
+    }
+
     /**
      * 查看当前数据目录下所有 JSON 快照文件的元信息（用于前端展示与答辩验证）
      */
     public List<Map<String, Object>> listSnapshotFiles() {
-        List<String> files = List.of(USERS_FILE, CENTERS_FILE, MERCHANTS_FILE, PRODUCTS_FILE);
+        List<String> files = List.of(USERS_FILE, CENTERS_FILE, MERCHANTS_FILE, PRODUCTS_FILE, ROADS_FILE);
         List<Map<String, Object>> result = new ArrayList<>();
         for (String name : files) {
             Path p = dataDir.resolve(name);

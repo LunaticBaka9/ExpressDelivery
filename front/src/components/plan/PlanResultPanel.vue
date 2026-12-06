@@ -25,6 +25,8 @@ const props = defineProps({
   result: { type: Object, default: null },
   /** 场景站点（用于路线图与站点名称解析） */
   nodes: { type: Array, default: () => [] },
+  /** 无向路网边（用于在路线图底图绘制通车/封路道路） */
+  edges: { type: Array, default: () => [] },
   /** 运行中状态 */
   loading: { type: Boolean, default: false },
 })
@@ -41,6 +43,7 @@ const mapModel = computed(() => {
   if (!props.result) return null
   return buildRouteMapModel({
     nodes: props.nodes,
+    edges: props.edges,
     routes: props.result.routes,
     width: 760,
     height: 380,

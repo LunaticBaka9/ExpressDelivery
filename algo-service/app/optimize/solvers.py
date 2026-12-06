@@ -76,7 +76,12 @@ def decode_and_evaluate(
         for a, b in zip(seq[:-1], seq[1:]):
             seg_dist = dist_matrix.get((a, b), 1e9)
             seg_time = time_matrix.get((a, b), 1e9)
-            seg_path = path_matrix.get((a, b), [a, b])
+            seg_path = path_matrix.get((a, b), [])
+            if seg_dist >= 1e8 or not seg_path:
+                # 不可达路对：保留当前占位并在规则引擎中记为硬约束违规，避免伪造直连路径
+                total_dist += 1e9
+                total_time += 1e9
+                continue
             # 拼接相邻配送点之间实际经过的路网中间节点（去掉重复起点 a）
             if len(seg_path) > 1:
                 full_path.extend(seg_path[1:])
@@ -106,7 +111,7 @@ def decode_and_evaluate(
     # ---------- 第 3 步：汇总全局指标并叠加规则推理引擎惩罚分 ----------
     total_distance = round(sum(r.total_distance for r in routes), 3)
     total_time_min = round(sum(r.total_time_min for r in routes), 2)
-    report = rule_engine.evaluate(routes, nodes_map, vehicles_map)
+    report = rule_engine.evaluate(routes, nodes_map, vehicles_map, dist_matrix=dist_matrix)
     fitness_cost = total_distance + 0.2 * total_time_min + report.total_penalty
     return fitness_cost, total_distance, total_time_min, routes
 

@@ -1,9 +1,5 @@
 <!--
-  模块职责：单车配送路线卡片——展示停靠顺序、到达时间、优先级、载重与里程。
-  使用方式：
-    <RouteCard v-for="(route, i) in result.routes" :key="route.vehicleId"
-               :route="route" :nodes="nodes" :color="VEHICLE_COLORS[i % VEHICLE_COLORS.length]" />
-  说明：只做展示，停靠点顺序与到达时间均来自算法结果，不在前端重算。
+  模块职责：单车配送路线卡片——展示配送停靠顺序与沿无向路网展开的完整通行路径（含中转节点）。
 -->
 <script setup>
 import { computed } from 'vue'
@@ -11,17 +7,13 @@ import { PRIORITY_TAG_MAP } from '../../features/shared/enums.js'
 import { formatClock, formatDistance, formatNumber } from '../../utils/formatters.js'
 
 const props = defineProps({
-  /** 单车路线 { vehicleId, stopSequence, fullPath, totalLoad, totalDistance, totalTimeMin, arrivalTimes } */
   route: { type: Object, required: true },
-  /** 场景站点列表，用于解析站点名称与优先级 */
   nodes: { type: Array, default: () => [] },
-  /** 路线主题色 */
   color: { type: String, default: '#2563eb' },
 })
 
 const nodeMap = computed(() => new Map(props.nodes.map((node) => [node.siteNo, node])))
 
-/** 去掉首尾配送中心，得到实际配送点序列 */
 const stops = computed(() => {
   const sequence = props.route.stopSequence ?? []
   return sequence.slice(1, Math.max(1, sequence.length - 1)).map((siteNo) => {
@@ -34,6 +26,16 @@ const stops = computed(() => {
     }
   })
 })
+
+const fullPathLabel = computed(() => {
+  const full = props.route.fullPath ?? []
+  if (!full.length) return ''
+  return full.map((siteNo) => `${nodeMap.value.get(siteNo)?.siteName ?? siteNo}(${siteNo})`).join(' → ')
+})
+
+const hasTransit = computed(
+  () => (props.route.fullPath?.length ?? 0) > (props.route.stopSequence?.length ?? 0),
+)
 </script>
 
 <template>
@@ -43,6 +45,7 @@ const stops = computed(() => {
         <span class="route-card__dot" :style="{ background: color }"></span>
         <strong>{{ route.vehicleId }}</strong>
         <el-tag size="small" effect="plain">{{ stops.length }} 个配送点</el-tag>
+        <el-tag v-if="hasTransit" size="small" type="warning" effect="light">含路网中转</el-tag>
       </div>
       <div class="route-card__metrics">
         <span>载重 <strong>{{ formatNumber(route.totalLoad, 1) }}</strong> kg</span>
@@ -51,8 +54,13 @@ const stops = computed(() => {
       </div>
     </div>
 
+    <div v-if="fullPathLabel" class="route-card__full-path">
+      <span class="route-card__full-path-label">无向图完整通行路径：</span>
+      <span class="route-card__full-path-text">{{ fullPathLabel }}</span>
+    </div>
+
     <div v-if="stops.length" class="route-card__stops">
-      <div v-for="(stop, index) in stops" :key="stop.siteNo" class="stop-item">
+      <div v-for="(stop, index) in stops" :key="`${stop.siteNo}-${index}`" class="stop-item">
         <span class="stop-item__index" :style="{ background: color }">{{ index + 1 }}</span>
         <div class="stop-item__main">
           <span class="stop-item__name">{{ stop.siteName }}</span>
@@ -111,6 +119,21 @@ const stops = computed(() => {
 .route-card__metrics strong {
   color: var(--app-text-primary);
   font-weight: 600;
+}
+.route-card__full-path {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid var(--app-border);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.route-card__full-path-label {
+  color: var(--app-text-tertiary);
+  font-weight: 500;
+}
+.route-card__full-path-text {
+  color: var(--app-text-primary);
 }
 .route-card__stops {
   display: flex;

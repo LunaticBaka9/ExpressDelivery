@@ -1,31 +1,24 @@
 /**
- * 模块职责：配送场景与最短路径请求的前置校验（纯函数，返回错误/警告列表）。
- *
- * 使用方式：
- *   const { valid, errors, warnings } = validateScenario(scenario)
- *   if (!valid) ElMessage.error(errors[0])
- *
- * 设计说明：
- *   - 前端校验只做“明显不可提交”的检查，最终可行性以算法服务 + 规则引擎结果为准；
- *   - errors 阻断请求，warnings 仅提示（例如总货重接近运力上限）；
- *   - 不依赖 Vue/网络，便于单元测试与复用（规划页、示例场景均可调用）。
+ * 模块职责：配送场景与最短路径请求的前置校验与无向图通车连通性分析（纯函数）。
  */
 
-/** 边的所有端点是否都存在 */
-function collectAdjacency(nodes, edges) {
+/** 基于通车无向边（status !== 0）构建邻接表 */
+function collectOpenAdjacency(nodes, edges) {
   const adjacency = new Map(nodes.map((node) => [node.siteNo, new Set()]))
   for (const edge of edges) {
-    if (!adjacency.has(edge.fromNo) || !adjacency.has(edge.toNo)) continue
+    if (edge.status === 0) continue
+    if (!adjacency.has(edge.fromNo) || !adjacency.has(edge.toNo) || edge.fromNo === edge.toNo) continue
     adjacency.get(edge.fromNo).add(edge.toNo)
     adjacency.get(edge.toNo).add(edge.fromNo)
   }
   return adjacency
 }
 
-/** 从配送中心出发做广度优先遍历，返回可达站点的集合 */
+/** 从指定顶点出发执行 BFS，返回可达站点集合 */
 function collectReachable(adjacency, startNo) {
-  const reachable = new Set([startNo])
-  if (!adjacency.has(startNo)) return reachable
+  const reachable = new Set()
+  if (!startNo || !adjacency.has(startNo)) return reachable
+  reachable.add(startNo)
   const queue = [startNo]
   while (queue.length > 0) {
     const current = queue.shift()
@@ -39,9 +32,30 @@ function collectReachable(adjacency, startNo) {
 }
 
 /**
+ * 实时分析当前无向图路网通车与连通情况（供编辑器与提示展示）。
+ */
+export function analyzeUndirectedConnectivity(nodes = [], edges = [], centerNo = null) {
+  const vertexCount = nodes.length
+  const openEdgeCount = edges.filter((e) => e.status !== 0).length
+  const closedEdgeCount = edges.filter((e) => e.status === 0).length
+  if (vertexCount === 0) {
+    return { vertexCount: 0, openEdgeCount, closedEdgeCount, connected: false, unreachableSites: [] }
+  }
+  const anchor = centerNo && nodes.some((n) => n.siteNo === centerNo) ? centerNo : nodes[0].siteNo
+  const adjacency = collectOpenAdjacency(nodes, edges)
+  const reachable = collectReachable(adjacency, anchor)
+  const unreachableSites = nodes.filter((n) => !reachable.has(n.siteNo)).map((n) => n.siteNo)
+  return {
+    vertexCount,
+    openEdgeCount,
+    closedEdgeCount,
+    connected: unreachableSites.length === 0,
+    unreachableSites,
+  }
+}
+
+/**
  * 校验配送规划场景。
- * @param {{ centerNo: string, nodes: object[], edges: object[], vehicles: object[] }} scenario
- * @returns {{ valid: boolean, errors: string[], warnings: string[] }}
  */
 export function validateScenario(scenario = {}) {
   const errors = []
@@ -66,7 +80,6 @@ export function validateScenario(scenario = {}) {
     errors.push('场景中至少需要一个配送点。')
   }
 
-  // 站点唯一性 / 重量 / 时间窗
   const seen = new Set()
   for (const node of nodes) {
     if (seen.has(node.siteNo)) {
@@ -82,7 +95,6 @@ export function validateScenario(scenario = {}) {
     }
   }
 
-  // 车辆 / 运力
   if (!Array.isArray(vehicles) || vehicles.length === 0) {
     errors.push('请至少配置一辆配送车辆。')
   }
@@ -92,31 +104,34 @@ export function validateScenario(scenario = {}) {
     }
   }
 
-  // 边校验
   const nodeNos = new Set(nodes.map((node) => node.siteNo))
   for (const edge of edges) {
     if (!nodeNos.has(edge.fromNo) || !nodeNos.has(edge.toNo)) {
-      errors.push(`路段 ${edge.fromNo} → ${edge.toNo} 引用了不存在的站点。`)
+      errors.push(`路段 ${edge.fromNo} <-> ${edge.toNo} 引用了不存在的站点。`)
       continue
     }
+    if (edge.fromNo === edge.toNo) {
+      errors.push(`路段 ${edge.fromNo} <-> ${edge.toNo} 不能指向自身。`)
+    }
     if (!(Number(edge.distance) > 0)) {
-      errors.push(`路段 ${edge.fromNo} → ${edge.toNo} 的距离必须大于 0。`)
+      errors.push(`路段 ${edge.fromNo} <-> ${edge.toNo} 的距离必须大于 0。`)
     }
   }
 
-  // 连通性：所有配送点必须与配送中心连通
+  // 连通性检查：仅沿着通车道路（status !== 0）执行 BFS，封路会导致不连通提示
   if (centerNo && center && deliveryNodes.length > 0) {
-    const adjacency = collectAdjacency(nodes, edges)
+    const adjacency = collectOpenAdjacency(nodes, edges)
     const reachable = collectReachable(adjacency, centerNo)
     const unreachable = deliveryNodes.filter((node) => !reachable.has(node.siteNo))
     if (unreachable.length > 0) {
       errors.push(
-        `以下配送点与配送中心不连通：${unreachable.map((node) => node.siteName || node.siteNo).join('、')}。`,
+        `当前通车路网未全连通（可能因封路或缺少连线），以下站点从中心不可达：${unreachable
+          .map((node) => node.siteName || node.siteNo)
+          .join('、')}。`,
       )
     }
   }
 
-  // 运力提示（不阻断，让规则引擎给出正式判定）
   const totalWeight = deliveryNodes.reduce((sum, node) => sum + Math.max(0, Number(node.weight) || 0), 0)
   const totalCapacity = vehicles.reduce((sum, vehicle) => sum + Math.max(0, Number(vehicle.maxLoad) || 0), 0)
   if (totalCapacity > 0 && totalWeight > totalCapacity) {
@@ -129,8 +144,7 @@ export function validateScenario(scenario = {}) {
 }
 
 /**
- * 校验最短路径搜索请求。
- * @param {{ nodes: object[], edges: object[], startNo: string, endNo: string }} input
+ * 校验最短路径搜索请求（允许存在封路边的图提交给算法服务，以演示封路绕行或不可达）。
  */
 export function validateSearchInput({ nodes = [], edges = [], startNo, endNo } = {}) {
   const errors = []
@@ -144,8 +158,8 @@ export function validateSearchInput({ nodes = [], edges = [], startNo, endNo } =
   if (startNo && !nodeNos.has(startNo)) errors.push('起点不在当前场景中。')
   if (endNo && !nodeNos.has(endNo)) errors.push('终点不在当前场景中。')
 
-  if (nodes.length > 0 && edges.length === 0) {
-    errors.push('当前场景没有可用路段，请先生成路网。')
+  if (nodes.length > 1 && edges.length === 0) {
+    errors.push('当前场景尚未建立道路连接，请先生成或添加无向道路。')
   }
 
   return { valid: errors.length === 0, errors }

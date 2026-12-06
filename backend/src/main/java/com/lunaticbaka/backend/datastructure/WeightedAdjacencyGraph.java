@@ -11,16 +11,10 @@ import java.util.Queue;
 /**
  * 自定义核心数据结构（一）：带权邻接表图（WeightedAdjacencyGraph）
  *
- * <p>设计理由与业务对应：
- * 快递配送网络属于典型的稀疏图（顶点数 V 为配送中心与商家站点，边数 E 为可达路段）。
- * 相比邻接矩阵 O(V^2) 的空间开销，手写链式邻接表仅占用 O(V + E) 空间，
- * 能高效支撑站点增删、邻接路段遍历、BFS 连通性检测以及孤立站点预警。
- *
- * <p>时间复杂度摘要：
- * - addVertex: O(1)
- * - addEdge / removeEdge: O(deg(u))
- * - isConnected (BFS): O(V + E)
- * - findIsolatedVertices: O(V)
+ * <p>严格对齐纯双向无向图语义：
+ * - 道路默认双向对称写入，且支持通车状态（1-通车，0-封路/不可通行）；
+ * - 连通性检测（BFS / DFS）仅沿通车道路（status == 1）遍历；
+ * - 保留原有方法签名以兼容既有单元测试。
  */
 public class WeightedAdjacencyGraph {
 
@@ -31,12 +25,18 @@ public class WeightedAdjacencyGraph {
         private final String targetSiteNo;
         private double distance;
         private double baseTimeMin;
+        private int status;
         private EdgeNode next;
 
         public EdgeNode(String targetSiteNo, double distance, double baseTimeMin, EdgeNode next) {
+            this(targetSiteNo, distance, baseTimeMin, 1, next);
+        }
+
+        public EdgeNode(String targetSiteNo, double distance, double baseTimeMin, int status, EdgeNode next) {
             this.targetSiteNo = targetSiteNo;
             this.distance = distance;
             this.baseTimeMin = baseTimeMin;
+            this.status = status;
             this.next = next;
         }
 
@@ -50,6 +50,10 @@ public class WeightedAdjacencyGraph {
 
         public double getBaseTimeMin() {
             return baseTimeMin;
+        }
+
+        public int getStatus() {
+            return status;
         }
 
         public EdgeNode getNext() {
@@ -105,19 +109,16 @@ public class WeightedAdjacencyGraph {
     /**
      * 邻接边只读视图对象
      */
-    public record NeighborEdge(String fromSiteNo, String toSiteNo, double distance, double baseTimeMin) {
+    public record NeighborEdge(String fromSiteNo, String toSiteNo, double distance, double baseTimeMin, int status) {
+        public NeighborEdge(String fromSiteNo, String toSiteNo, double distance, double baseTimeMin) {
+            this(fromSiteNo, toSiteNo, distance, baseTimeMin, 1);
+        }
     }
 
-    /**
-     * 顶点索引表：通过自定义哈希表维护 siteNo -> 顶点数组下标的 O(1) 映射
-     */
     private final List<VertexEntry> vertices = new ArrayList<>();
     private final WaybillHashTable<Integer> indexTable = new WaybillHashTable<>();
     private int directedEdgeCount = 0;
 
-    /**
-     * 新增站点顶点，时间复杂度 O(1)
-     */
     public void addVertex(String siteNo, String siteName, String siteType, double coordX, double coordY) {
         if (siteNo == null || siteNo.isBlank()) {
             throw new IllegalArgumentException("站点编号不能为空");
@@ -135,41 +136,67 @@ public class WeightedAdjacencyGraph {
     }
 
     /**
-     * 新增路段边，支持双向道路；时间复杂度 O(deg(from))
+     * 新增双向无向道路（兼容旧签名，内部统一按双向对称写入）。
      */
     public void addEdge(String fromSiteNo, String toSiteNo, double distance, double baseTimeMin, boolean bidirectional) {
-        if (fromSiteNo == null || toSiteNo == null || fromSiteNo.equals(toSiteNo)) {
+        addUndirectedEdge(fromSiteNo, toSiteNo, distance, baseTimeMin, 1);
+    }
+
+    public void addUndirectedEdge(String siteA, String siteB, double distance, double baseTimeMin, int status) {
+        if (siteA == null || siteB == null || siteA.equals(siteB)) {
             throw new IllegalArgumentException("路段起点与终点必须合法且不能相同");
         }
         if (distance <= 0 || baseTimeMin <= 0) {
             throw new IllegalArgumentException("路段距离和基准通行时间必须大于 0");
         }
-        VertexEntry from = requireVertex(fromSiteNo);
-        VertexEntry to = requireVertex(toSiteNo);
+        int normalizedStatus = (status == 0) ? 0 : 1;
+        VertexEntry from = requireVertex(siteA);
+        VertexEntry to = requireVertex(siteB);
 
-        insertDirectedEdge(from, to.siteNo, distance, baseTimeMin);
-        if (bidirectional) {
-            insertDirectedEdge(to, from.siteNo, distance, baseTimeMin);
-        }
+        insertDirectedEdge(from, to.siteNo, distance, baseTimeMin, normalizedStatus);
+        insertDirectedEdge(to, from.siteNo, distance, baseTimeMin, normalizedStatus);
     }
 
-    private void insertDirectedEdge(VertexEntry from, String targetNo, double distance, double baseTimeMin) {
+    /**
+     * 对称更新无向道路通车状态（1-通车，0-封路）。
+     */
+    public boolean setEdgeStatus(String siteA, String siteB, int status) {
+        int normalized = (status == 0) ? 0 : 1;
+        Integer idxA = indexTable.get(siteA);
+        Integer idxB = indexTable.get(siteB);
+        if (idxA == null || idxB == null) {
+            return false;
+        }
+        boolean updatedA = updateDirectedStatus(vertices.get(idxA), siteB, normalized);
+        boolean updatedB = updateDirectedStatus(vertices.get(idxB), siteA, normalized);
+        return updatedA && updatedB;
+    }
+
+    private boolean updateDirectedStatus(VertexEntry from, String targetNo, int status) {
         EdgeNode cur = from.firstEdge;
         while (cur != null) {
             if (cur.targetSiteNo.equals(targetNo)) {
-                throw new IllegalArgumentException("路段已存在: " + from.siteNo + " -> " + targetNo);
+                cur.status = status;
+                return true;
             }
             cur = cur.next;
         }
-        // 头插法写入邻接表，O(1)
-        from.firstEdge = new EdgeNode(targetNo, distance, baseTimeMin, from.firstEdge);
+        return false;
+    }
+
+    private void insertDirectedEdge(VertexEntry from, String targetNo, double distance, double baseTimeMin, int status) {
+        EdgeNode cur = from.firstEdge;
+        while (cur != null) {
+            if (cur.targetSiteNo.equals(targetNo)) {
+                throw new IllegalArgumentException("路段已存在: " + from.siteNo + " <-> " + targetNo);
+            }
+            cur = cur.next;
+        }
+        from.firstEdge = new EdgeNode(targetNo, distance, baseTimeMin, status, from.firstEdge);
         from.outDegree++;
         directedEdgeCount++;
     }
 
-    /**
-     * 删除路段边，时间复杂度 O(deg(from))
-     */
     public boolean removeEdge(String fromSiteNo, String toSiteNo, boolean bidirectional) {
         Integer fromIdx = indexTable.get(fromSiteNo);
         Integer toIdx = indexTable.get(toSiteNo);
@@ -177,9 +204,7 @@ public class WeightedAdjacencyGraph {
             return false;
         }
         boolean removed = removeDirectedEdge(vertices.get(fromIdx), toSiteNo);
-        if (bidirectional) {
-            removed = removeDirectedEdge(vertices.get(toIdx), fromSiteNo) || removed;
-        }
+        removed = removeDirectedEdge(vertices.get(toIdx), fromSiteNo) || removed;
         return removed;
     }
 
@@ -203,22 +228,19 @@ public class WeightedAdjacencyGraph {
         return false;
     }
 
-    /**
-     * 获取某站点的所有出边，时间复杂度 O(deg(siteNo))
-     */
     public List<NeighborEdge> getNeighbors(String siteNo) {
         VertexEntry entry = requireVertex(siteNo);
         List<NeighborEdge> result = new ArrayList<>(entry.outDegree);
         EdgeNode cur = entry.firstEdge;
         while (cur != null) {
-            result.add(new NeighborEdge(entry.siteNo, cur.targetSiteNo, cur.distance, cur.baseTimeMin));
+            result.add(new NeighborEdge(entry.siteNo, cur.targetSiteNo, cur.distance, cur.baseTimeMin, cur.status));
             cur = cur.next;
         }
         return result;
     }
 
     /**
-     * 使用广度优先搜索（BFS）检测整个配送网络是否全图连通，时间复杂度 O(V + E)
+     * 使用广度优先搜索（BFS）检测通车无向图是否全图连通，时间复杂度 O(V + E)
      */
     public boolean isConnected() {
         int n = vertices.size();
@@ -239,10 +261,12 @@ public class WeightedAdjacencyGraph {
             visitedCount++;
             EdgeNode edge = vertices.get(u).firstEdge;
             while (edge != null) {
-                Integer v = indexTable.get(edge.targetSiteNo);
-                if (v != null && !visited[v]) {
-                    visited[v] = true;
-                    queue.offer(v);
+                if (edge.status == 1) {
+                    Integer v = indexTable.get(edge.targetSiteNo);
+                    if (v != null && !visited[v]) {
+                        visited[v] = true;
+                        queue.offer(v);
+                    }
                 }
                 edge = edge.next;
             }
@@ -251,8 +275,34 @@ public class WeightedAdjacencyGraph {
     }
 
     /**
-     * 从指定中心出发，通过 BFS 找出所有不可达的孤立站点，时间复杂度 O(V + E)
+     * 使用深度优先搜索（DFS）检测通车无向图是否全图连通
      */
+    public boolean isConnectedDfs() {
+        int n = vertices.size();
+        if (n == 0) {
+            return false;
+        }
+        boolean[] visited = new boolean[n];
+        int visitedCount = dfsVisit(0, visited);
+        return visitedCount == n;
+    }
+
+    private int dfsVisit(int u, boolean[] visited) {
+        visited[u] = true;
+        int count = 1;
+        EdgeNode edge = vertices.get(u).firstEdge;
+        while (edge != null) {
+            if (edge.status == 1) {
+                Integer v = indexTable.get(edge.targetSiteNo);
+                if (v != null && !visited[v]) {
+                    count += dfsVisit(v, visited);
+                }
+            }
+            edge = edge.next;
+        }
+        return count;
+    }
+
     public List<String> findUnreachableSites(String startSiteNo) {
         int n = vertices.size();
         if (n == 0) {
@@ -271,10 +321,12 @@ public class WeightedAdjacencyGraph {
             int u = queue.poll();
             EdgeNode edge = vertices.get(u).firstEdge;
             while (edge != null) {
-                Integer v = indexTable.get(edge.targetSiteNo);
-                if (v != null && !visited[v]) {
-                    visited[v] = true;
-                    queue.offer(v);
+                if (edge.status == 1) {
+                    Integer v = indexTable.get(edge.targetSiteNo);
+                    if (v != null && !visited[v]) {
+                        visited[v] = true;
+                        queue.offer(v);
+                    }
                 }
                 edge = edge.next;
             }
@@ -288,13 +340,19 @@ public class WeightedAdjacencyGraph {
         return unreachable;
     }
 
-    /**
-     * 找出所有出度为 0 的孤立站点，时间复杂度 O(V)
-     */
     public List<String> findIsolatedVertices() {
         List<String> isolated = new ArrayList<>();
         for (VertexEntry vertex : vertices) {
-            if (vertex.outDegree == 0) {
+            boolean hasOpenEdge = false;
+            EdgeNode edge = vertex.firstEdge;
+            while (edge != null) {
+                if (edge.status == 1) {
+                    hasOpenEdge = true;
+                    break;
+                }
+                edge = edge.next;
+            }
+            if (!hasOpenEdge) {
                 isolated.add(vertex.siteNo);
             }
         }
@@ -317,12 +375,9 @@ public class WeightedAdjacencyGraph {
         return Collections.unmodifiableList(vertices);
     }
 
-    /**
-     * 导出图运行指标，供前端监控面板与答辩演示使用
-     */
     public Map<String, Object> inspectMetrics() {
         Map<String, Object> metrics = new LinkedHashMap<>();
-        metrics.put("structure", "WeightedAdjacencyGraph (自定义带权邻接表图)");
+        metrics.put("structure", "WeightedAdjacencyGraph (纯双向无向带权邻接表图)");
         metrics.put("vertexCount", getVertexCount());
         metrics.put("directedEdgeCount", getDirectedEdgeCount());
         metrics.put("connected", isConnected());

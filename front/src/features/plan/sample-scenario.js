@@ -1,20 +1,15 @@
 /**
- * 模块职责：内置演示场景数据（一个配送中心 + 8 个配送点），用于后端无数据时快速体验规划。
- *
- * 使用方式：
- *   import { createSampleScenario } from '../features/plan/sample-scenario.js'
- *   scenarioEditor.applySample(createSampleScenario())
+ * 模块职责：内置演示场景数据（1 个配送中心 + 8 个配送点 + 稀疏双向无向道路网络）。
  *
  * 说明：
- *   - 坐标单位为模拟路网公里，原点为配送中心；
- *   - 时间窗使用“当日分钟数”，与算法服务字段一致；
- *   - 每次调用返回全新对象，避免页面修改污染静态数据。
+ *   - 道路严格采用纯双向无向稀疏图建模，而非“所有节点两两直连”的完全图；
+ *   - 例如从中心 A01 到亦庄站 D02、望京站 B02、学院路站 C02 等必须经由中转节点到达，
+ *     可直观验证 Dijkstra / A* 沿无向邻接矩阵的多跳搜索及封路绕行效果。
  */
 
-import { buildCompleteGraphEdges } from '../../domain/plan/edge-factory.js'
+import { computeEuclideanDistance, createRoadEdge } from '../../domain/plan/edge-factory.js'
 import { buildVehicles } from '../../domain/plan/vehicle-factory.js'
 
-/** 示例站点：中心 A01 + 8 个不同方向的配送点 */
 const SAMPLE_NODES = [
   {
     siteNo: 'A01',
@@ -22,6 +17,7 @@ const SAMPLE_NODES = [
     siteType: 'CENTER',
     coordX: 0,
     coordY: 0,
+    coordType: 'SIMULATED',
     demand: 0,
     weight: 0,
     priority: 1,
@@ -35,6 +31,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: 4,
     coordY: 6,
+    coordType: 'SIMULATED',
     demand: 3,
     weight: 18,
     priority: 3,
@@ -48,6 +45,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: 7,
     coordY: 9,
+    coordType: 'SIMULATED',
     demand: 5,
     weight: 22,
     priority: 2,
@@ -61,6 +59,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: -3,
     coordY: -2,
+    coordType: 'SIMULATED',
     demand: 2,
     weight: 16,
     priority: 1,
@@ -74,6 +73,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: -6,
     coordY: 3,
+    coordType: 'SIMULATED',
     demand: 4,
     weight: 20,
     priority: 2,
@@ -87,6 +87,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: 8,
     coordY: -4,
+    coordType: 'SIMULATED',
     demand: 6,
     weight: 24,
     priority: 3,
@@ -100,6 +101,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: 12,
     coordY: 1,
+    coordType: 'SIMULATED',
     demand: 3,
     weight: 14,
     priority: 1,
@@ -113,6 +115,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: 2,
     coordY: -6,
+    coordType: 'SIMULATED',
     demand: 2,
     weight: 19,
     priority: 1,
@@ -126,6 +129,7 @@ const SAMPLE_NODES = [
     siteType: 'DELIVERY_POINT',
     coordX: 10,
     coordY: 6,
+    coordType: 'SIMULATED',
     demand: 4,
     weight: 17,
     priority: 2,
@@ -135,16 +139,46 @@ const SAMPLE_NODES = [
   },
 ]
 
-/**
- * 创建可直接编辑的示例场景。
- * @returns {{ centerNo: string, nodes: object[], edges: object[], vehicles: object[], environment: object, algorithm: string }}
- */
+/** 稀疏双向无向道路骨干（13 条道路，保留环路且非完全图） */
+const SAMPLE_ROAD_LINKS = [
+  { fromNo: 'A01', toNo: 'B01', roadLevel: 'ARTERIAL', status: 1 },
+  { fromNo: 'A01', toNo: 'C01', roadLevel: 'ARTERIAL', status: 1 },
+  { fromNo: 'A01', toNo: 'E01', roadLevel: 'ARTERIAL', status: 1 },
+  { fromNo: 'B01', toNo: 'B02', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'B01', toNo: 'C02', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'B01', toNo: 'D01', roadLevel: 'ARTERIAL', status: 1 },
+  { fromNo: 'B02', toNo: 'E02', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'C01', toNo: 'C02', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'C01', toNo: 'E01', roadLevel: 'LOCAL', status: 1 },
+  { fromNo: 'D01', toNo: 'E01', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'D01', toNo: 'D02', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'D01', toNo: 'E02', roadLevel: 'SECONDARY', status: 1 },
+  { fromNo: 'D02', toNo: 'E02', roadLevel: 'LOCAL', status: 1 },
+]
+
+function buildSampleRoads(nodes) {
+  const nodeMap = new Map(nodes.map((n) => [n.siteNo, n]))
+  return SAMPLE_ROAD_LINKS.map((link) => {
+    const from = nodeMap.get(link.fromNo)
+    const to = nodeMap.get(link.toNo)
+    const distance = computeEuclideanDistance(from, to)
+    return createRoadEdge({
+      fromNo: link.fromNo,
+      toNo: link.toNo,
+      distance,
+      status: link.status,
+      roadLevel: link.roadLevel,
+      speedKmPerMin: 0.5,
+    })
+  })
+}
+
 export function createSampleScenario() {
   const nodes = SAMPLE_NODES.map((node) => ({ ...node }))
   return {
     centerNo: 'A01',
     nodes,
-    edges: buildCompleteGraphEdges(nodes, { speedKmPerMin: 0.5 }),
+    edges: buildSampleRoads(nodes),
     vehicles: buildVehicles({ count: 3, maxLoad: 100, speedKmPerMin: 0.5 }),
     environment: { hourOfDay: 8, weather: 'RAINY', isWeekend: false },
     algorithm: 'GA',

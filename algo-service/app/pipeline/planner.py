@@ -84,7 +84,8 @@ def run_delivery_plan(req: PlanRequest) -> PlanResponse:
 
     # ---------- Step 5：调用产生式规则引擎生成最终可解释校验报告 ----------
     vehicles_map = {v.vehicle_id: v for v in req.vehicles}
-    rule_report = rule_engine.evaluate(routes, nodes_map, vehicles_map)
+    rule_report = rule_engine.evaluate(routes, nodes_map, vehicles_map, dist_matrix=dist_matrix)
+    graph_summary = pathfinder.summarize_graph(start_no=req.center_no)
 
     return PlanResponse(
         algorithm=req.algorithm,
@@ -94,4 +95,5 @@ def run_delivery_plan(req: PlanRequest) -> PlanResponse:
         convergence_history=history,
         predicted_traffic_factor=traffic_factor,
         rule_report=rule_report,
+        graph_summary=graph_summary,
     )

@@ -2,7 +2,10 @@ package com.lunaticbaka.backend.controller;
 
 import com.lunaticbaka.backend.auth.RequireRoles;
 import com.lunaticbaka.backend.common.Result;
-import com.lunaticbaka.backend.service.AlgoClientService;
+import com.lunaticbaka.backend.dto.plan.ConnectivityCheckRequest;
+import com.lunaticbaka.backend.dto.plan.DeliveryPlanRequest;
+import com.lunaticbaka.backend.dto.plan.PathSearchRequest;
+import com.lunaticbaka.backend.service.PlanOrchestrationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,17 +16,23 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PlanController {
 
-    private final AlgoClientService algoClientService;
+    private final PlanOrchestrationService planOrchestrationService;
 
     @PostMapping("/search")
     @RequireRoles
-    public Result<Map<String, Object>> search(@RequestBody Map<String, Object> requestBody) {
-        return Result.success(algoClientService.searchPath(requestBody));
+    public Result<Map<String, Object>> search(@RequestBody PathSearchRequest request) {
+        return Result.success(planOrchestrationService.searchPath(request));
+    }
+
+    @PostMapping("/connectivity")
+    @RequireRoles
+    public Result<Map<String, Object>> checkConnectivity(@RequestBody ConnectivityCheckRequest request) {
+        return Result.success(planOrchestrationService.checkConnectivity(request));
     }
 
     @PostMapping("/run")
     @RequireRoles
-    public Result<Map<String, Object>> runPlan(@RequestBody Map<String, Object> requestBody) {
-        return Result.success(algoClientService.runPlan(requestBody));
+    public Result<Map<String, Object>> runPlan(@RequestBody DeliveryPlanRequest request) {
+        return Result.success(planOrchestrationService.runPlan(request));
     }
 }

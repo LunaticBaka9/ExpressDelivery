@@ -1,35 +1,25 @@
 /**
  * 模块职责：把前端场景模型转换为算法服务的请求体（camelCase -> snake_case），纯函数。
- *
- * 使用方式：
- *   import { buildPlanRequest, buildSearchRequest } from '../domain/plan/plan-request.js'
- *   const request = buildPlanRequest(scenario)   // 传给 planApi.runPlan(request)
- *
- * 设计说明：
- *   - 字段映射集中在此，页面与 API 层都不需要了解算法服务的命名规则；
- *   - 数值统一做兜底转换，避免 undefined/NaN 进入 JSON 导致后端 422；
- *   - 环境特征与车辆参数均由调用方传入，不在本模块读取配置。
  */
 
-/** 安全数值 */
 function toNumber(value, fallback = 0) {
   const num = Number(value)
   return Number.isFinite(num) ? num : fallback
 }
 
-/** 安全整数 */
 function toInt(value, fallback = 0) {
   return Math.round(toNumber(value, fallback))
 }
 
 /** 站点模型 -> 算法 NodeDTO */
 function toNodePayload(node) {
-  return {
+  const payload = {
     site_no: node.siteNo,
     site_name: node.siteName ?? node.siteNo,
     site_type: node.siteType ?? 'DELIVERY_POINT',
     coord_x: toNumber(node.coordX),
     coord_y: toNumber(node.coordY),
+    coord_type: node.coordType ?? 'SIMULATED',
     demand: Math.max(0, toNumber(node.demand)),
     weight: Math.max(0, toNumber(node.weight)),
     priority: Math.min(3, Math.max(1, toInt(node.priority, 1))),
@@ -37,19 +27,31 @@ function toNodePayload(node) {
     latest_minute: Math.max(0, toInt(node.latestMinute, 1440)),
     service_min: Math.max(0, toNumber(node.serviceMin)),
   }
+  if (node.longitude !== null && node.longitude !== undefined && Number.isFinite(Number(node.longitude))) {
+    payload.longitude = Number(node.longitude)
+  }
+  if (node.latitude !== null && node.latitude !== undefined && Number.isFinite(Number(node.latitude))) {
+    payload.latitude = Number(node.latitude)
+  }
+  return payload
 }
 
-/** 路段模型 -> 算法 EdgeDTO */
+/** 路段模型 -> 算法 EdgeDTO（纯双向无向图） */
 function toEdgePayload(edge) {
   const payload = {
     from_no: edge.fromNo,
     to_no: edge.toNo,
     distance: Math.max(0.01, toNumber(edge.distance, 0.01)),
-    bidirectional: edge.bidirectional !== false,
+    status: edge.status === 0 ? 0 : 1,
+    bidirectional: true,
+    road_level: edge.roadLevel || 'NORMAL',
+    traffic_factor: Number(edge.trafficFactor) > 0 ? toNumber(edge.trafficFactor, 1) : 1.0,
   }
-  // base_time_min 为空时由算法服务按默认速度换算
   if (Number(edge.baseTimeMin) > 0) {
     payload.base_time_min = toNumber(edge.baseTimeMin)
+  }
+  if (Array.isArray(edge.geometry) && edge.geometry.length > 0) {
+    payload.geometry = edge.geometry
   }
   return payload
 }
@@ -63,10 +65,6 @@ function toVehiclePayload(vehicle) {
   }
 }
 
-/**
- * 构建配送规划请求（对应后端 /api/plan/run）。
- * @param {object} scenario 场景编辑器输出的完整场景
- */
 export function buildPlanRequest({
   centerNo,
   nodes = [],
@@ -95,10 +93,6 @@ export function buildPlanRequest({
   }
 }
 
-/**
- * 构建最短路径搜索请求（对应后端 /api/plan/search）。
- * @param {{ nodes: object[], edges: object[], startNo: string, endNo: string, algorithm?: string }} input
- */
 export function buildSearchRequest({ nodes = [], edges = [], startNo, endNo, algorithm = 'dijkstra' } = {}) {
   return {
     nodes: nodes.map(toNodePayload),
@@ -106,5 +100,14 @@ export function buildSearchRequest({ nodes = [], edges = [], startNo, endNo, alg
     start_no: startNo,
     end_no: endNo,
     algorithm,
+  }
+}
+
+export function buildConnectivityRequest({ nodes = [], edges = [], centerNo = null, traversal = 'bfs' } = {}) {
+  return {
+    nodes: nodes.map(toNodePayload),
+    edges: edges.map(toEdgePayload),
+    center_no: centerNo,
+    traversal,
   }
 }

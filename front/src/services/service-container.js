@@ -13,6 +13,7 @@ import { createAuthApi } from '../api/auth-api.js'
 import { createCenterApi } from '../api/center-api.js'
 import { createMerchantApi } from '../api/merchant-api.js'
 import { createProductApi } from '../api/product-api.js'
+import { createRoadApi } from '../api/road-api.js'
 import { createUserApi } from '../api/user-api.js'
 import { createPlanApi } from '../api/plan-api.js'
 
@@ -48,6 +49,7 @@ export function createAppServices({
     centers: createCenterApi(httpClient),
     merchants: createMerchantApi(httpClient),
     products: createProductApi(httpClient),
+    roads: createRoadApi(httpClient),
     users: createUserApi(httpClient),
     plan: createPlanApi(httpClient),
   }
