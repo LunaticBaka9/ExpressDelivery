@@ -1,21 +1,20 @@
 <!--
-  模块职责：应用主布局——侧边栏 + 页头 + 路由内容区，并负责布局级交互状态（折叠、响应式）。
-  使用方式：
-    <AppLayout /> 由 App.vue 渲染；内部通过 router-view 承载各页面。
-  说明：
-    - 布局只处理“结构与布局状态”，页面内容与业务逻辑在 views/components 中；
-    - 路由标题/面包屑从 route.meta 派生，避免页面重复声明。
+  模块职责：应用主布局——侧边栏 + 页头 + 路由内容区，并负责布局级交互状态与当前用户登出。
+  使用方式：作为业务工作台嵌套路由的父级组件，由 Vue Router 渲染。
 -->
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { LAYOUT_SCROLL_KEY } from '../app/provide-keys.js'
-import { navigationItems } from '../app/routes.js'
+import { getNavigationItems } from '../app/routes.js'
+import { useAuth } from '../composables/use-auth.js'
 import AppSidebar from './AppSidebar.vue'
 import AppHeader from './AppHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { user, role, logout } = useAuth()
 
 const manualCollapsed = ref(false)
 const isNarrow = ref(false)
@@ -24,21 +23,17 @@ const mainRef = ref(null)
 /** 内容区回到顶部（切换路由/页签时由布局统一处理） */
 function scrollToTop() {
   nextTick(() => {
-    // el-main 的 ref 是组件实例，需要取 $el 得到真实滚动容器
     const container = mainRef.value?.$el ?? mainRef.value
     container?.scrollTo?.({ top: 0, behavior: 'smooth' })
   })
 }
 
-// 向页面提供滚动控制器，避免页面直接操作布局 DOM
 provide(LAYOUT_SCROLL_KEY, scrollToTop)
-
-// 路由切换后回到内容顶部
 watch(() => route.fullPath, scrollToTop)
 
-/** 窄屏自动折叠，桌面端由用户手动控制 */
 const collapsed = computed(() => manualCollapsed.value || isNarrow.value)
 const activePath = computed(() => route.path)
+const visibleNavItems = computed(() => getNavigationItems(role.value))
 const pageTitle = computed(() => route.meta?.title ?? '配送规划平台')
 const pageSubtitle = computed(() => route.meta?.subtitle ?? '')
 const breadcrumb = computed(() => {
@@ -54,6 +49,12 @@ function handleNavigate(path) {
   if (path !== route.path) router.push(path)
 }
 
+async function handleLogout() {
+  await logout()
+  ElMessage.success('已退出登录')
+  router.replace({ name: 'login' })
+}
+
 onMounted(() => {
   handleResize()
   window.addEventListener('resize', handleResize)
@@ -67,7 +68,7 @@ onBeforeUnmount(() => {
   <div class="app-shell">
     <el-aside class="app-aside" :width="collapsed ? '76px' : '236px'">
       <AppSidebar
-        :items="navigationItems"
+        :items="visibleNavItems"
         :active-path="activePath"
         :collapsed="collapsed"
         @navigate="handleNavigate"
@@ -80,7 +81,9 @@ onBeforeUnmount(() => {
         :subtitle="pageSubtitle"
         :breadcrumb="breadcrumb"
         :collapsed="collapsed"
+        :user="user"
         @toggle="manualCollapsed = !manualCollapsed"
+        @logout="handleLogout"
       />
       <el-main ref="mainRef" class="app-main">
         <router-view v-slot="{ Component }">

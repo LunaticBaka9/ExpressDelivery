@@ -105,7 +105,7 @@ const polylines = computed(() =>
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 12px;
+  border-radius: 0px;
   background: #fbfcfe;
   border: 1px solid var(--app-border);
 }
@@ -131,13 +131,13 @@ const polylines = computed(() =>
 .route-map__legend-item i {
   width: 14px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: 0px;
   display: inline-block;
 }
 .route-map__center-dot {
   width: 10px !important;
   height: 10px !important;
-  border-radius: 50% !important;
+  border-radius: 0px !important;
   background: #1f2937;
 }
 </style>

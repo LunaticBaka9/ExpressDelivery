@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lunaticbaka.backend.entity.DistributionCenter;
 import com.lunaticbaka.backend.mapper.DistributionCenterMapper;
 import com.lunaticbaka.backend.service.DistributionCenterService;
+import com.lunaticbaka.backend.storage.JsonFileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ import java.util.List;
 public class DistributionCenterServiceImpl implements DistributionCenterService {
 
     private final DistributionCenterMapper distributionCenterMapper;
+    private final JsonFileStorageService fileStorageService;
 
     @Override
     public List<DistributionCenter> list() {
@@ -33,16 +35,28 @@ public class DistributionCenterServiceImpl implements DistributionCenterService 
 
     @Override
     public boolean save(DistributionCenter center) {
-        return distributionCenterMapper.insert(center) > 0;
+        boolean ok = distributionCenterMapper.insert(center) > 0;
+        if (ok) {
+            fileStorageService.saveCenters(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean updateById(DistributionCenter center) {
-        return distributionCenterMapper.updateById(center) > 0;
+        boolean ok = distributionCenterMapper.updateById(center) > 0;
+        if (ok) {
+            fileStorageService.saveCenters(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean removeById(Long id) {
-        return distributionCenterMapper.deleteById(id) > 0;
+        boolean ok = distributionCenterMapper.deleteById(id) > 0;
+        if (ok) {
+            fileStorageService.saveCenters(list());
+        }
+        return ok;
     }
 }

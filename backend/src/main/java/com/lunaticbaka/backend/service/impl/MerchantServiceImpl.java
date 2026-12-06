@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lunaticbaka.backend.entity.Merchant;
 import com.lunaticbaka.backend.mapper.MerchantMapper;
 import com.lunaticbaka.backend.service.MerchantService;
+import com.lunaticbaka.backend.storage.JsonFileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ import java.util.List;
 public class MerchantServiceImpl implements MerchantService {
 
     private final MerchantMapper merchantMapper;
+    private final JsonFileStorageService fileStorageService;
 
     @Override
     public List<Merchant> list() {
@@ -32,16 +34,28 @@ public class MerchantServiceImpl implements MerchantService {
 
     @Override
     public boolean save(Merchant merchant) {
-        return merchantMapper.insert(merchant) > 0;
+        boolean ok = merchantMapper.insert(merchant) > 0;
+        if (ok) {
+            fileStorageService.saveMerchants(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean updateById(Merchant merchant) {
-        return merchantMapper.updateById(merchant) > 0;
+        boolean ok = merchantMapper.updateById(merchant) > 0;
+        if (ok) {
+            fileStorageService.saveMerchants(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean removeById(Long id) {
-        return merchantMapper.deleteById(id) > 0;
+        boolean ok = merchantMapper.deleteById(id) > 0;
+        if (ok) {
+            fileStorageService.saveMerchants(list());
+        }
+        return ok;
     }
 }

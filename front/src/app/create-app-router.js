@@ -1,23 +1,58 @@
 /**
- * 模块职责：创建 Vue Router 实例（路由历史模式可注入，便于测试或切换 hash/history）。
+ * 模块职责：创建 Vue Router 实例（默认使用 HTML5 History 模式）并注册全局登录/角色守卫。
  *
  * 使用方式：
- *   const router = createAppRouter()                 // 默认 hash 模式，无需服务端 rewrite
- *   const router = createAppRouter({ history: createWebHistory() })
- *
- * 说明：路由表来自 routes.js；本模块只负责实例化与滚动行为。
+ *   const router = createAppRouter({ authStore })
  */
 
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes.js'
 
+const APP_TITLE = '快送智配 · 配送路径规划平台'
+
 /**
- * @param {{ history?: object }} [options]
+ * @param {{ history?: object, authStore?: object }} [options]
  */
-export function createAppRouter({ history = createWebHashHistory() } = {}) {
-  return createRouter({
+export function createAppRouter({
+  history = createWebHistory(import.meta.env.BASE_URL),
+  authStore,
+} = {}) {
+  const router = createRouter({
     history,
     routes,
     scrollBehavior: () => ({ top: 0 }),
   })
+
+  router.beforeEach((to) => {
+    const loggedIn = Boolean(authStore?.getToken?.())
+    const currentRole = authStore?.role?.value ?? ''
+    const requiresAuth = to.matched.some((record) => record.meta?.requiresAuth)
+    const guestOnly = to.matched.some((record) => record.meta?.guestOnly)
+
+    if (requiresAuth && !loggedIn) {
+      return {
+        name: 'login',
+        query: to.fullPath && to.fullPath !== '/dashboard' ? { redirect: to.fullPath } : undefined,
+      }
+    }
+
+    if (guestOnly && loggedIn) {
+      return { path: '/dashboard' }
+    }
+
+    const allowedRoles = to.meta?.roles
+    if (Array.isArray(allowedRoles) && allowedRoles.length > 0 && !allowedRoles.includes(currentRole)) {
+      return { path: '/dashboard' }
+    }
+
+    return true
+  })
+
+  router.afterEach((to) => {
+    if (typeof document !== 'undefined') {
+      document.title = to.meta?.title ? `${to.meta.title} - ${APP_TITLE}` : APP_TITLE
+    }
+  })
+
+  return router
 }

@@ -12,9 +12,9 @@
   --app-text-secondary: #5b6577;
   --app-text-tertiary: #98a2b3;
   --app-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 24px rgba(16, 24, 40, 0.04);
-  --app-radius: 14px;
+  --app-radius: 0px;
 
-  /* Element Plus 主题变量覆盖 */
+  /* Element Plus 主题变量覆盖（全站直角） */
   --el-color-primary: #2563eb;
   --el-color-primary-light-3: #4f7cf0;
   --el-color-primary-light-5: #7c9bf4;
@@ -22,7 +22,10 @@
   --el-color-primary-light-8: #c3d1fa;
   --el-color-primary-light-9: #e8eefd;
   --el-color-primary-dark-2: #1d4ed8;
-  --el-border-radius-base: 8px;
+  --el-border-radius-base: 0px;
+  --el-border-radius-small: 0px;
+  --el-border-radius-round: 0px;
+  --el-border-radius-circle: 0px;
   --el-font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system,
     'Segoe UI', Roboto, sans-serif;
 
@@ -124,10 +127,27 @@ p {
   font-weight: 600;
 }
 .el-dialog {
-  border-radius: var(--app-radius);
+  border-radius: 0px;
 }
 .el-alert {
-  border-radius: 10px;
+  border-radius: 0px;
+}
+.el-card,
+.el-button,
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper,
+.el-tag,
+.el-avatar,
+.el-message,
+.el-notification,
+.el-popper,
+.el-dropdown-menu,
+.el-input-number,
+.el-radio-button__inner,
+.el-pagination button,
+.el-pager li {
+  border-radius: 0px !important;
 }
 .el-tabs__item {
   font-size: 14px;
@@ -139,7 +159,7 @@ p {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  border-radius: 8px;
+  border-radius: 0px;
   background: #cfd6e4;
 }
 ::-webkit-scrollbar-thumb:hover {

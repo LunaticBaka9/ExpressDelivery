@@ -1,15 +1,8 @@
 /**
- * 模块职责：前端组合根（Composition Root）——装配服务容器、路由、Element Plus 与全局图标。
+ * 模块职责：前端组合根（Composition Root）——装配认证存储、服务容器、History 路由与 Element Plus。
  *
  * 使用方式：
  *   bootstrapApp('#app')   // main.js 调用
- *
- * 依赖注入：
- *   - 服务容器（HTTP + 各资源 API）通过 app.provide(SERVICES_KEY, services) 注入；
- *   - 路由历史模式、配置均可通过参数替换，便于测试与多环境部署；
- *   - 组件内部禁止 import axios/API 模块，只能通过 useServices() 获取。
- *
- * 说明：这是唯一允许同时依赖“基础设施 + UI 框架”的装配文件，不承载业务逻辑。
  */
 
 import { createApp } from 'vue'
@@ -21,19 +14,39 @@ import 'element-plus/dist/index.css'
 import App from '../App.vue'
 import '../style.css'
 import { appConfig } from '../config/app-config.js'
+import { createAuthStore } from '../infra/auth-storage.js'
 import { createAppServices } from '../services/service-container.js'
 import { createAppRouter } from './create-app-router.js'
 import { SERVICES_KEY } from './provide-keys.js'
 
 /**
  * @param {string|Element} selector 挂载点
- * @param {{ config?: object, services?: object, router?: object }} [options] 可替换依赖
+ * @param {{ config?: object, authStore?: object, services?: object, router?: object }} [options]
  * @returns {import('vue').App}
  */
 export function bootstrapApp(selector = '#app', options = {}) {
   const config = options.config ?? appConfig
-  const services = options.services ?? createAppServices({ config })
-  const router = options.router ?? createAppRouter()
+  const authStore = options.authStore ?? createAuthStore()
+  let router = options.router ?? null
+
+  const services =
+    options.services ??
+    createAppServices({
+      config,
+      authStore,
+      onUnauthorized: () => {
+        if (router && router.currentRoute.value.name !== 'login') {
+          router.replace({
+            name: 'login',
+            query: { redirect: router.currentRoute.value.fullPath },
+          })
+        }
+      },
+    })
+
+  if (!router) {
+    router = createAppRouter({ authStore })
+  }
 
   const app = createApp(App)
 

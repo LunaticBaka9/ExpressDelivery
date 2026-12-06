@@ -175,7 +175,7 @@ function handleSearch() {
 .search-result {
   margin-top: 6px;
   padding: 14px 16px;
-  border-radius: 10px;
+  border-radius: 0px;
   background: #fbfcfe;
   border: 1px solid var(--app-border);
 }

@@ -1,5 +1,8 @@
 package com.lunaticbaka.backend.controller;
 
+import com.lunaticbaka.backend.auth.RequireRoles;
+import com.lunaticbaka.backend.auth.RoleConstants;
+import com.lunaticbaka.backend.common.BusinessException;
 import com.lunaticbaka.backend.common.Result;
 import com.lunaticbaka.backend.entity.User;
 import com.lunaticbaka.backend.service.UserService;
@@ -13,6 +16,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
+@RequireRoles({RoleConstants.ADMIN})
 public class UserController {
 
     private final UserService userService;
@@ -33,6 +37,9 @@ public class UserController {
 
     @PostMapping
     public Result<User> create(@Valid @RequestBody User user) {
+        if (userService.getByUsername(user.getUsername()) != null) {
+            throw new BusinessException(409, "用户名已存在: " + user.getUsername());
+        }
         LocalDateTime now = LocalDateTime.now();
         if (user.getStatus() == null) {
             user.setStatus(1);

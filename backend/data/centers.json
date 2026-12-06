@@ -1,0 +1,33 @@
+[ {
+  "id" : 1,
+  "name" : "主城区中心配送仓",
+  "code" : "DC-01",
+  "address" : "高新区物流大道 1 号",
+  "coordX" : 0.0,
+  "coordY" : 0.0,
+  "maxCapacity" : 2000,
+  "vehicleCount" : 5,
+  "defaultVehicleLoad" : 120.0,
+  "openTime" : "07:00",
+  "closeTime" : "22:00",
+  "contactPhone" : "028-88001001",
+  "status" : 1,
+  "createTime" : "2026-12-05T20:33:24",
+  "updateTime" : "2026-12-05T20:33:24"
+}, {
+  "id" : 2,
+  "name" : "东郊备用分拨中心",
+  "code" : "DC-02",
+  "address" : "经开区港务路 88 号",
+  "coordX" : 8.0,
+  "coordY" : 4.0,
+  "maxCapacity" : 1200,
+  "vehicleCount" : 3,
+  "defaultVehicleLoad" : 100.0,
+  "openTime" : "08:00",
+  "closeTime" : "21:00",
+  "contactPhone" : "028-88001002",
+  "status" : 1,
+  "createTime" : "2026-12-05T20:33:24",
+  "updateTime" : "2026-12-05T20:33:24"
+} ]

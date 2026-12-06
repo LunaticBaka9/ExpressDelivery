@@ -2,14 +2,13 @@
  * 模块职责：封装 HTTP 传输细节，向 API 模块提供语义化的 get/post/put/delete。
  *
  * 使用方式：
- *   const http = createHttpClient({ baseURL: '/api', timeout: 15000 })
+ *   const http = createHttpClient({ baseURL: '/api', timeout: 15000, getToken, onUnauthorized })
  *   const centers = createCenterApi(http)   // API 模块只依赖注入进来的 http
  *
  * 设计说明：
- *   - 依赖注入：axios 实例工厂 `createInstance` 由外部传入，默认 axios.create；
- *     单元测试时可替换为假实现，不需要拦截网络。
- *   - 统一解包后端 Result<T> 信封：{ code, message, data } -> data。
- *   - 所有异常交给 normalizeApiError 归一化为 ApiError，UI 层只处理一种错误。
+ *   - 依赖注入：axios 实例工厂 `createInstance`、令牌读取 `getToken` 与未授权回调 `onUnauthorized` 均由外部传入；
+ *   - 统一解包后端 Result<T> 信封：{ code, message, data } -> data；
+ *   - 所有异常交给 normalizeApiError 归一化为 ApiError，遇到 401 自动回调通知清理登录态。
  */
 
 import axios from 'axios'
@@ -38,12 +37,16 @@ function unwrapResult(response) {
  * @param {object} options
  * @param {string} options.baseURL 接口基础路径，例如 /api
  * @param {number} [options.timeout] 超时毫秒数
+ * @param {Function} [options.getToken] 动态获取当前登录 Token
+ * @param {Function} [options.onUnauthorized] 收到 401 响应时的回调
  * @param {Function} [options.createInstance] axios 实例工厂（便于测试注入）
  * @returns {{ get: Function, post: Function, put: Function, delete: Function, instance: object }}
  */
 export function createHttpClient({
   baseURL,
   timeout = 15000,
+  getToken,
+  onUnauthorized,
   createInstance = axios.create,
 } = {}) {
   const instance = createInstance({
@@ -53,11 +56,21 @@ export function createHttpClient({
   })
 
   async function request(config) {
+    const token = typeof getToken === 'function' ? getToken() : ''
+    const mergedHeaders = { ...(config.headers ?? {}) }
+    if (token && !mergedHeaders.Authorization) {
+      mergedHeaders.Authorization = `Bearer ${token}`
+    }
+
     try {
-      const response = await instance.request(config)
+      const response = await instance.request({ ...config, headers: mergedHeaders })
       return unwrapResult(response)
     } catch (error) {
-      throw normalizeApiError(error)
+      const normalized = normalizeApiError(error)
+      if ((normalized.status === 401 || normalized.code === 401) && typeof onUnauthorized === 'function') {
+        onUnauthorized(normalized)
+      }
+      throw normalized
     }
   }
 

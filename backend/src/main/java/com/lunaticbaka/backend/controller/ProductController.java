@@ -1,5 +1,7 @@
 package com.lunaticbaka.backend.controller;
 
+import com.lunaticbaka.backend.auth.RequireRoles;
+import com.lunaticbaka.backend.auth.RoleConstants;
 import com.lunaticbaka.backend.common.Result;
 import com.lunaticbaka.backend.entity.Product;
 import com.lunaticbaka.backend.service.ProductService;
@@ -18,6 +20,7 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping
+    @RequireRoles
     public Result<List<Product>> list(@RequestParam(required = false) Long merchantId,
                                       @RequestParam(required = false) String category) {
         if (merchantId != null) {
@@ -30,12 +33,14 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
+    @RequireRoles
     public Result<Product> getById(@PathVariable Long id) {
         Product product = productService.getById(id);
         return product != null ? Result.success(product) : Result.error(404, "商品不存在");
     }
 
     @PostMapping
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.MERCHANT})
     public Result<Product> create(@Valid @RequestBody Product product) {
         LocalDateTime now = LocalDateTime.now();
         if (product.getStatus() == null) {
@@ -51,6 +56,7 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.MERCHANT})
     public Result<Product> update(@PathVariable Long id, @RequestBody Product product) {
         product.setId(id);
         product.setUpdateTime(LocalDateTime.now());
@@ -59,6 +65,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.MERCHANT})
     public Result<Void> delete(@PathVariable Long id) {
         boolean removed = productService.removeById(id);
         return removed ? Result.success() : Result.error(404, "商品不存在");

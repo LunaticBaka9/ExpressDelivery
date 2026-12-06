@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lunaticbaka.backend.entity.Product;
 import com.lunaticbaka.backend.mapper.ProductMapper;
 import com.lunaticbaka.backend.service.ProductService;
+import com.lunaticbaka.backend.storage.JsonFileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ import java.util.List;
 public class ProductServiceImpl implements ProductService {
 
     private final ProductMapper productMapper;
+    private final JsonFileStorageService fileStorageService;
 
     @Override
     public List<Product> list() {
@@ -37,16 +39,28 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public boolean save(Product product) {
-        return productMapper.insert(product) > 0;
+        boolean ok = productMapper.insert(product) > 0;
+        if (ok) {
+            fileStorageService.saveProducts(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean updateById(Product product) {
-        return productMapper.updateById(product) > 0;
+        boolean ok = productMapper.updateById(product) > 0;
+        if (ok) {
+            fileStorageService.saveProducts(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean removeById(Long id) {
-        return productMapper.deleteById(id) > 0;
+        boolean ok = productMapper.deleteById(id) > 0;
+        if (ok) {
+            fileStorageService.saveProducts(list());
+        }
+        return ok;
     }
 }

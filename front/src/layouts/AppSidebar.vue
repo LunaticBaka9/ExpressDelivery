@@ -76,7 +76,7 @@ const emit = defineEmits(['navigate'])
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: 12px;
+  border-radius: 0px;
   color: #fff;
   background: linear-gradient(135deg, #3b82f6, #8b5cf6);
   box-shadow: 0 8px 18px rgba(59, 130, 246, 0.35);
@@ -110,7 +110,7 @@ const emit = defineEmits(['navigate'])
 .sidebar__menu :deep(.el-menu-item) {
   height: 46px;
   margin: 4px 0;
-  border-radius: 10px;
+  border-radius: 0px;
   font-size: 14px;
 }
 .sidebar__menu :deep(.el-menu-item.is-active) {

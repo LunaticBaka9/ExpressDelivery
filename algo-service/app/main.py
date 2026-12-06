@@ -1,3 +1,17 @@
+"""
+algo-service 微服务入口模块（FastAPI）
+
+整体定位：
+    本服务是“无状态纯计算”的独立 Python AI 算法微服务，不直接连接 MySQL。
+    上游 Spring Boot 后端负责从数据库读取业务实体并组装成 JSON（节点、路段、车辆、环境特征），
+    通过 HTTP POST 发送到本服务，本服务完成五大 AI 模块计算后返回结构化规划结果。
+
+对外暴露的 3 个端点：
+    1. GET  /health           -> 服务存活探针
+    2. POST /api/algo/search  -> 单次最短路径搜索（支持 Dijkstra / A*）
+    3. POST /api/algo/plan    -> 综合配送规划（串联 预测 -> 搜索 -> 优化 -> 规则推理）
+"""
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.pipeline.planner import run_delivery_plan
@@ -10,6 +24,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# 允许前端调试或 Spring Boot 网关跨域访问
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -21,11 +36,16 @@ app.add_middleware(
 
 @app.get("/health")
 def health_check():
+    """健康检查接口，用于确认算法微服务已正常启动。"""
     return {"status": "ok", "service": "algo-service"}
 
 
 @app.post("/api/algo/search", response_model=SearchResponse)
 def search_shortest_path(req: SearchRequest):
+    """
+    任务 1 独立入口：两点间最短路径搜索。
+    根据前端/后端传入的路网快照临时构建邻接表，再执行 Dijkstra 或 A* 算法。
+    """
     pf = PathFinder(req.nodes, req.edges)
     reachable, path, dist, time_min = pf.shortest_path(req.start_no, req.end_no, req.algorithm)
     return SearchResponse(
@@ -39,4 +59,8 @@ def search_shortest_path(req: SearchRequest):
 
 @app.post("/api/algo/plan", response_model=PlanResponse)
 def plan_delivery(req: PlanRequest):
+    """
+    任务 5 综合规划入口：
+    调用 pipeline.planner.run_delivery_plan 完成“预测 -> 搜索 -> GA/SA 优化 -> 规则校验”全流程。
+    """
     return run_delivery_plan(req)

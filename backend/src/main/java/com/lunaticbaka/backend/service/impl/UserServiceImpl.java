@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lunaticbaka.backend.entity.User;
 import com.lunaticbaka.backend.mapper.UserMapper;
 import com.lunaticbaka.backend.service.UserService;
+import com.lunaticbaka.backend.storage.JsonFileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,7 @@ import java.util.List;
 public class UserServiceImpl implements UserService {
 
     private final UserMapper userMapper;
+    private final JsonFileStorageService fileStorageService;
 
     @Override
     public List<User> list() {
@@ -37,16 +39,28 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public boolean save(User user) {
-        return userMapper.insert(user) > 0;
+        boolean ok = userMapper.insert(user) > 0;
+        if (ok) {
+            fileStorageService.saveUsers(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean updateById(User user) {
-        return userMapper.updateById(user) > 0;
+        boolean ok = userMapper.updateById(user) > 0;
+        if (ok) {
+            fileStorageService.saveUsers(list());
+        }
+        return ok;
     }
 
     @Override
     public boolean removeById(Long id) {
-        return userMapper.deleteById(id) > 0;
+        boolean ok = userMapper.deleteById(id) > 0;
+        if (ok) {
+            fileStorageService.saveUsers(list());
+        }
+        return ok;
     }
 }

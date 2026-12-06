@@ -1,5 +1,7 @@
 package com.lunaticbaka.backend.controller;
 
+import com.lunaticbaka.backend.auth.RequireRoles;
+import com.lunaticbaka.backend.auth.RoleConstants;
 import com.lunaticbaka.backend.common.Result;
 import com.lunaticbaka.backend.entity.Merchant;
 import com.lunaticbaka.backend.service.MerchantService;
@@ -18,6 +20,7 @@ public class MerchantController {
     private final MerchantService merchantService;
 
     @GetMapping
+    @RequireRoles
     public Result<List<Merchant>> list(@RequestParam(required = false) Long centerId) {
         if (centerId != null) {
             return Result.success(merchantService.listByCenterId(centerId));
@@ -26,12 +29,14 @@ public class MerchantController {
     }
 
     @GetMapping("/{id}")
+    @RequireRoles
     public Result<Merchant> getById(@PathVariable Long id) {
         Merchant merchant = merchantService.getById(id);
         return merchant != null ? Result.success(merchant) : Result.error(404, "商家不存在");
     }
 
     @PostMapping
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.MERCHANT})
     public Result<Merchant> create(@Valid @RequestBody Merchant merchant) {
         LocalDateTime now = LocalDateTime.now();
         if (merchant.getStatus() == null) {
@@ -47,6 +52,7 @@ public class MerchantController {
     }
 
     @PutMapping("/{id}")
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.MERCHANT})
     public Result<Merchant> update(@PathVariable Long id, @RequestBody Merchant merchant) {
         merchant.setId(id);
         merchant.setUpdateTime(LocalDateTime.now());
@@ -55,6 +61,7 @@ public class MerchantController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireRoles({RoleConstants.ADMIN})
     public Result<Void> delete(@PathVariable Long id) {
         boolean removed = merchantService.removeById(id);
         return removed ? Result.success() : Result.error(404, "商家不存在");

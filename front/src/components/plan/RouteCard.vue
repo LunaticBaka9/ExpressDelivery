@@ -79,7 +79,7 @@ const stops = computed(() => {
 .route-card {
   border: 1px solid var(--app-border);
   border-top: 3px solid #2563eb;
-  border-radius: 12px;
+  border-radius: 0px;
   padding: 14px 16px;
   background: #fff;
 }
@@ -99,7 +99,7 @@ const stops = computed(() => {
 .route-card__dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: 0px;
 }
 .route-card__metrics {
   display: flex;
@@ -122,7 +122,7 @@ const stops = computed(() => {
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
-  border-radius: 8px;
+  border-radius: 0px;
 }
 .stop-item:hover {
   background: #f7f9fd;
@@ -131,7 +131,7 @@ const stops = computed(() => {
   width: 20px;
   height: 20px;
   flex: none;
-  border-radius: 50%;
+  border-radius: 0px;
   color: #fff;
   font-size: 11px;
   display: inline-flex;

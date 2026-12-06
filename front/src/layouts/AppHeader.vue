@@ -1,25 +1,28 @@
 <!--
-  模块职责：顶部页头——折叠按钮、面包屑、页面标题与右侧环境信息，纯展示 + 事件上抛。
-  使用方式：
-    <AppHeader :title="route.meta.title" :subtitle="route.meta.subtitle"
-               :breadcrumb="breadcrumb" :collapsed="collapsed" @toggle="toggleSidebar" />
-  说明：不依赖路由实例；所有数据由布局层通过 props 注入。
+  模块职责：顶部页头——折叠按钮、面包屑、页面标题与当前登录用户信息、退出登录操作。
+  使用方式：由 AppLayout 通过 props 传入数据并监听 toggle / logout 事件。
 -->
 <script setup>
-import { Expand, Fold } from '@element-plus/icons-vue'
+import { computed } from 'vue'
+import { Expand, Fold, SwitchButton } from '@element-plus/icons-vue'
+import { ROLE_TAG_MAP } from '../features/shared/enums.js'
 
-defineProps({
-  /** 页面标题 */
+const props = defineProps({
   title: { type: String, default: '' },
-  /** 页面副标题 */
   subtitle: { type: String, default: '' },
-  /** 面包屑文本数组 */
   breadcrumb: { type: Array, default: () => [] },
-  /** 侧边栏是否折叠（决定按钮图标） */
   collapsed: { type: Boolean, default: false },
+  user: { type: Object, default: null },
 })
 
-const emit = defineEmits(['toggle'])
+const emit = defineEmits(['toggle', 'logout'])
+
+const displayName = computed(() => props.user?.username || '未登录')
+const roleInfo = computed(() => {
+  const code = props.user?.role
+  return ROLE_TAG_MAP[code] ?? { text: code || '访客', type: 'info' }
+})
+const avatarText = computed(() => displayName.value.slice(0, 1).toUpperCase())
 </script>
 
 <template>
@@ -46,13 +49,16 @@ const emit = defineEmits(['toggle'])
     </div>
 
     <div class="app-header__right">
-      <el-tag type="info" effect="plain" round>本地开发环境</el-tag>
+      <el-tag :type="roleInfo.type" effect="plain">{{ roleInfo.text }}</el-tag>
       <el-divider direction="vertical" />
-      <el-avatar :size="34" class="app-header__avatar">管</el-avatar>
+      <el-avatar :size="34" shape="square" class="app-header__avatar">{{ avatarText }}</el-avatar>
       <div class="app-header__user">
-        <strong>管理员</strong>
-        <span>系统管理员</span>
+        <strong>{{ displayName }}</strong>
+        <span>{{ user?.phone || roleInfo.text }}</span>
       </div>
+      <el-button plain type="danger" size="small" :icon="SwitchButton" @click="emit('logout')">
+        退出
+      </el-button>
     </div>
   </header>
 </template>
@@ -64,9 +70,8 @@ const emit = defineEmits(['toggle'])
   justify-content: space-between;
   gap: 16px;
   padding: 14px 24px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.94);
   border-bottom: 1px solid var(--app-border);
-  backdrop-filter: blur(10px);
 }
 .app-header__left {
   display: flex;
@@ -109,9 +114,11 @@ const emit = defineEmits(['toggle'])
   flex: none;
 }
 .app-header__avatar {
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  background: #2563eb;
   color: #fff;
   font-size: 14px;
+  font-weight: 600;
+  border-radius: 0;
 }
 .app-header__user {
   display: flex;

@@ -16,11 +16,11 @@
  * @param {string[]} [keys] 参与匹配的字段
  */
 export function filterRowsByKeyword(rows, keyword, keys = []) {
-  const text = String(keyword ?? '').trim().toLowerCase()
-  if (!text || keys.length === 0) return rows
-  return rows.filter((row) =>
-    keys.some((key) => String(row?.[key] ?? '').toLowerCase().includes(text)),
-  )
+    const text = String(keyword ?? '').trim().toLowerCase()
+    if (!text || keys.length === 0) return rows
+    return rows.filter((row) =>
+        keys.some((key) => String(row?.[key] ?? '').toLowerCase().includes(text)),
+    )
 }
 
 /**
@@ -30,14 +30,14 @@ export function filterRowsByKeyword(rows, keyword, keys = []) {
  * @param {Record<string, unknown>} activeValues 当前筛选值
  */
 export function filterRowsByFilters(rows, filters = [], activeValues = {}) {
-  const active = filters.filter(({ prop }) => {
-    const value = activeValues[prop]
-    return value !== null && value !== undefined && value !== ''
-  })
-  if (active.length === 0) return rows
-  return rows.filter((row) =>
-    active.every(({ prop }) => row?.[prop] === activeValues[prop]),
-  )
+    const active = filters.filter(({prop}) => {
+        const value = activeValues[prop]
+        return value !== null && value !== undefined && value !== ''
+    })
+    if (active.length === 0) return rows
+    return rows.filter((row) =>
+        active.every(({prop}) => row?.[prop] === activeValues[prop]),
+    )
 }
 
 /**
@@ -47,16 +47,16 @@ export function filterRowsByFilters(rows, filters = [], activeValues = {}) {
  * @param {number} pageSize 每页条数
  */
 export function paginateRows(rows, page, pageSize) {
-  const total = rows.length
-  const size = Math.max(1, Number(pageSize) || 10)
-  const maxPage = Math.max(1, Math.ceil(total / size))
-  const current = Math.min(Math.max(1, Number(page) || 1), maxPage)
-  const start = (current - 1) * size
-  return {
-    rows: rows.slice(start, start + size),
-    total,
-    current,
-    pageSize: size,
-    maxPage,
-  }
+    const total = rows.length
+    const size = Math.max(1, Number(pageSize) || 10)
+    const maxPage = Math.max(1, Math.ceil(total / size))
+    const current = Math.min(Math.max(1, Number(page) || 1), maxPage)
+    const start = (current - 1) * size
+    return {
+        rows: rows.slice(start, start + size),
+        total,
+        current,
+        pageSize: size,
+        maxPage,
+    }
 }
