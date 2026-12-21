@@ -14,7 +14,7 @@ class NodeDTO(BaseModel):
     coord_type: Literal["SIMULATED", "WGS84", "GCJ02"] = Field(
         default="SIMULATED", description="坐标系类型（SIMULATED/WGS84/GCJ02）"
     )
-    demand: float = Field(default=0.0, ge=0.0, description="包裹需求量（件）")
+    demand: int = Field(default=1, ge=0, description="非负整数配送需求件数；缺省按 1 兼容旧请求，0 表示无配送任务")
     weight: float = Field(default=0.0, ge=0.0, description="货物总重量（kg）")
     priority: int = Field(default=1, ge=1, le=3, description="优先级 1-普通 2-优先 3-加急")
     earliest_minute: int = Field(default=0, ge=0, description="最早允许到达时间（分钟）")

@@ -32,6 +32,7 @@ const demoAccounts = [
   { label: '管理员', username: 'admin', password: '123456' },
   { label: '合作商家', username: 'merchant_fresh', password: '123456' },
   { label: '配送员', username: 'courier_01', password: '123456' },
+  { label: '普通用户', username: 'test', password: 'test' },
 ]
 
 function fillDemo(account) {
@@ -73,7 +74,7 @@ async function handleSubmit() {
   <div class="auth-card">
     <div class="auth-card__header">
       <h2>账号登录</h2>
-      <p>请输入系统账号进入快递配送路径规划工作台</p>
+      <p>请输入系统账号登录快递配送服务管理系统</p>
     </div>
 
     <el-alert
@@ -125,7 +126,7 @@ async function handleSubmit() {
     </el-form>
 
     <div class="demo-box">
-      <span class="demo-box__label">快速体验角色账号（密码均为 123456）：</span>
+      <span class="demo-box__label">本地课程演示账号（点击自动填充）：</span>
       <div class="demo-box__actions">
         <el-button
           v-for="item in demoAccounts"

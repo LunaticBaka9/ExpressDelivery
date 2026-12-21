@@ -11,7 +11,7 @@
   "geometryJson" : null,
   "remark" : "中心仓至北区主干道",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:55"
 }, {
   "id" : 2,
   "centerId" : 1,
@@ -25,7 +25,7 @@
   "geometryJson" : null,
   "remark" : "中心仓至南区主干道",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:54"
 }, {
   "id" : 3,
   "centerId" : 1,
@@ -39,7 +39,7 @@
   "geometryJson" : null,
   "remark" : "中心仓至西城干道",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:54"
 }, {
   "id" : 4,
   "centerId" : 1,
@@ -53,7 +53,7 @@
   "geometryJson" : null,
   "remark" : "北西联络线",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:54"
 }, {
   "id" : 5,
   "centerId" : 1,
@@ -67,7 +67,7 @@
   "geometryJson" : null,
   "remark" : "学府路支线",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:54"
 }, {
   "id" : 6,
   "centerId" : 1,
@@ -81,7 +81,7 @@
   "geometryJson" : null,
   "remark" : "北东联络线",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:53"
 }, {
   "id" : 7,
   "centerId" : 1,
@@ -95,7 +95,7 @@
   "geometryJson" : null,
   "remark" : "南东环线",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:53"
 }, {
   "id" : 8,
   "centerId" : 1,
@@ -109,5 +109,5 @@
   "geometryJson" : null,
   "remark" : "东城至大学城道路",
   "createTime" : "2026-12-06T17:20:14",
-  "updateTime" : "2026-12-06T17:20:14"
+  "updateTime" : "2026-12-21T20:59:53"
 } ]

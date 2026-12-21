@@ -78,7 +78,7 @@ class RuleEngine:
             seen_low_priority = False
             for site_no in route.stop_sequence:
                 node = nodes_map.get(site_no)
-                if not node or node.site_type == "CENTER":
+                if not node or node.site_type == "CENTER" or node.demand <= 0:
                     continue
 
                 arr_time = route.arrival_times.get(site_no, 0.0)

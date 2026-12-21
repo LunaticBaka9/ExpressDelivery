@@ -29,7 +29,8 @@ public class PlanNodeDto {
     @JsonProperty("coord_type")
     private String coordType = "SIMULATED";
 
-    private Double demand = 0.0;
+    /** 非负整数需求件数；缺省按 1 兼容旧请求，显式 0 表示仅作为路网站点。 */
+    private Integer demand = 1;
     private Double weight = 0.0;
     private Integer priority = 1;
 

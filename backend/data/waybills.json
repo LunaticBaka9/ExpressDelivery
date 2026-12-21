@@ -41,4 +41,39 @@
     "operatorId" : 1,
     "createdAt" : "2026-12-21T20:38:55.392320438"
   } ]
+}, {
+  "id" : 2,
+  "waybillNo" : "TEST2",
+  "customerId" : 6,
+  "merchantId" : 1,
+  "courierId" : 5,
+  "productName" : "test2",
+  "originStationId" : "CENTER:1",
+  "originStationName" : "主城区中心配送仓",
+  "destinationStationId" : "MERCHANT:1",
+  "destinationStationName" : "北区鲜果超市",
+  "currentStationId" : "CENTER:1",
+  "currentStationName" : "主城区中心配送仓",
+  "status" : "PENDING_SHIPMENT",
+  "priority" : 1,
+  "weight" : 50.0,
+  "createdAt" : "2026-12-21T20:50:26.161141064",
+  "updatedAt" : "2026-12-21T20:50:32.17455821",
+  "trackingEvents" : [ {
+    "id" : 4,
+    "eventType" : "CREATED",
+    "stationId" : "CENTER:1",
+    "stationName" : "主城区中心配送仓",
+    "description" : "运单已创建，等待发货",
+    "operatorId" : 1,
+    "createdAt" : "2026-12-21T20:50:26.161141064"
+  }, {
+    "id" : 5,
+    "eventType" : "ASSIGNED",
+    "stationId" : "CENTER:1",
+    "stationName" : "主城区中心配送仓",
+    "description" : "已分配给配送员账号 #5",
+    "operatorId" : 1,
+    "createdAt" : "2026-12-21T20:50:32.17455821"
+  } ]
 } ]

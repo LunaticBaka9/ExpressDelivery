@@ -2,6 +2,20 @@
  * 模块职责：配送场景与最短路径请求的前置校验与无向图通车连通性分析（纯函数）。
  */
 
+/** 旧场景缺少 demand 时按 1 兼容；显式传入 0 必须保留为零需求。 */
+export function getNodeDemand(node) {
+  const value = node?.demand
+  if (value === null || value === undefined || value === '') {
+    return node?.siteType === 'CENTER' ? 0 : 1
+  }
+  return Number(value)
+}
+
+/** 是否属于本次必须完成的配送任务；中心与零需求站点始终排除。 */
+export function isDeliveryTask(node, centerNo) {
+  return Boolean(node?.siteNo) && node.siteNo !== centerNo && getNodeDemand(node) > 0
+}
+
 /** 基于通车无向边（status !== 0）构建邻接表 */
 function collectOpenAdjacency(nodes, edges) {
   const adjacency = new Map(nodes.map((node) => [node.siteNo, new Set()]))
@@ -85,6 +99,10 @@ export function validateScenario(scenario = {}) {
   if (deliveryNodes.length === 0) {
     errors.push('场景中至少需要一个配送点。')
   }
+  const deliveryTasks = deliveryNodes.filter((node) => isDeliveryTask(node, centerNo))
+  if (deliveryNodes.length > 0 && deliveryTasks.length === 0) {
+    errors.push('当前没有需要配送的站点')
+  }
 
   const seen = new Set()
   for (const node of nodes) {
@@ -96,7 +114,10 @@ export function validateScenario(scenario = {}) {
     if (Number(node.weight) < 0) {
       errors.push(`站点 ${node.siteNo} 的重量不能为负数。`)
     }
-    if (Number(node.earliestMinute) > Number(node.latestMinute)) {
+    if (node.siteNo !== centerNo && (!Number.isInteger(getNodeDemand(node)) || getNodeDemand(node) < 0)) {
+      errors.push(`站点 ${node.siteNo} 的需求件数必须为非负整数。`)
+    }
+    if (isDeliveryTask(node, centerNo) && Number(node.earliestMinute) > Number(node.latestMinute)) {
       errors.push(`站点 ${node.siteNo} 的最早到达时间晚于最晚时间。`)
     }
   }
@@ -123,13 +144,13 @@ export function validateScenario(scenario = {}) {
   }
 
   // 连通性检查：仅沿着通车道路（status !== 0）执行 BFS，封路会导致不连通提示
-  if (centerNo && center && deliveryNodes.length > 0) {
+  if (centerNo && center && deliveryTasks.length > 0) {
     const adjacency = collectOpenAdjacency(nodes, edges)
     const reachable = collectReachable(adjacency, centerNo)
-    const unreachable = deliveryNodes.filter((node) => !reachable.has(node.siteNo))
+    const unreachable = deliveryTasks.filter((node) => !reachable.has(node.siteNo))
     if (unreachable.length > 0) {
       errors.push(
-        `当前通车路网未全连通（可能因封路或缺少连线），以下站点从中心不可达：${unreachable
+        `有配送需求的站点不可达：${unreachable
           .map((node) => node.siteName || node.siteNo)
           .join('、')}。`,
       )
@@ -137,7 +158,7 @@ export function validateScenario(scenario = {}) {
   }
 
   const cap = Number(maxCapacity) || 0
-  const overweightStops = deliveryNodes.filter((node) => Number(node.weight) > cap && cap > 0)
+  const overweightStops = deliveryTasks.filter((node) => Number(node.weight) > cap && cap > 0)
   if (overweightStops.length > 0) {
     warnings.push(
       `以下站点单点货重超出单车最大载重 ${cap.toFixed(1)} kg：${overweightStops
@@ -146,7 +167,7 @@ export function validateScenario(scenario = {}) {
     )
   }
 
-  const totalWeight = deliveryNodes.reduce((sum, node) => sum + Math.max(0, Number(node.weight) || 0), 0)
+  const totalWeight = deliveryTasks.reduce((sum, node) => sum + Math.max(0, Number(node.weight) || 0), 0)
   if (cap > 0 && totalWeight > cap && overweightStops.length === 0) {
     const trips = Math.ceil(totalWeight / cap)
     warnings.push(

@@ -147,7 +147,7 @@ def test_plan_ga_and_sa_with_sparse_undirected_graph():
         assert body["graph_summary"]["connected"] is True
 
 
-def test_plan_reports_hard_violation_when_road_blocked():
+def test_plan_rejects_unreachable_demand_site():
     blocked_edges = [
         {**e, "status": 0} if {e["from_no"], e["to_no"]} == {"D01", "E01"} else e
         for e in SAMPLE_EDGES
@@ -162,10 +162,9 @@ def test_plan_reports_hard_violation_when_road_blocked():
             "algorithm": "GA",
         },
     )
-    assert res.status_code == 200
-    body = res.json()
-    assert body["rule_report"]["feasible"] is False
-    assert any(v["rule_name"] == "ROUTE_UNREACHABLE" for v in body["rule_report"]["violations"])
+    assert res.status_code == 400
+    assert "E01" in res.json()["detail"]
+    assert "不可达" in res.json()["detail"]
 
 
 def test_route_linked_list_pointer_operations_and_adjust_api():
@@ -299,3 +298,131 @@ def test_unified_capacity_and_speed_without_vehicles_list():
     assert updated_first["stop_sequence"][1] == other_site
     if updated_first["total_load"] > 50.0:
         assert any(v["rule_name"] == "CAPACITY_LIMIT" for v in adj_body["rule_report"]["violations"])
+
+
+DEMAND_EDGES = [
+    {"from_no": "C", "to_no": "M1", "distance": 1.0},
+    {"from_no": "M1", "to_no": "M2", "distance": 1.0},
+    {"from_no": "M2", "to_no": "M3", "distance": 1.0},
+    {"from_no": "M3", "to_no": "M4", "distance": 1.0},
+    {"from_no": "M4", "to_no": "M5", "distance": 1.0},
+    {"from_no": "C", "to_no": "M3", "distance": 10.0},
+    {"from_no": "C", "to_no": "M5", "distance": 50.0},
+]
+
+
+def demand_nodes(demands):
+    nodes = [{
+        "site_no": "C", "site_name": "中心", "site_type": "CENTER",
+        "demand": 0, "weight": 0, "service_min": 0,
+    }]
+    for index in range(1, 6):
+        site_no = f"M{index}"
+        active = demands.get(site_no, 0) > 0
+        nodes.append({
+            "site_no": site_no,
+            "site_name": site_no,
+            "site_type": "DELIVERY_POINT",
+            "demand": demands.get(site_no, 0),
+            # 零需求站点故意配置大重量和长服务时间，验证其不计入任务统计。
+            "weight": 5 if active else 100,
+            "service_min": 5 if active else 60,
+            "priority": 3 if not active else 1,
+            "latest_minute": 0 if not active else 1440,
+        })
+    return nodes
+
+
+def demand_payload(demands, edges=None, algorithm="GREEDY"):
+    return {
+        "center_no": "C",
+        "nodes": demand_nodes(demands),
+        "edges": DEMAND_EDGES if edges is None else edges,
+        "algorithm": algorithm,
+        "enable_prediction": False,
+        "max_capacity": 100,
+    }
+
+
+def planned_sites(body):
+    return {
+        site_no
+        for route in body["routes"]
+        for site_no in route["stop_sequence"]
+        if site_no != "C"
+    }
+
+
+def test_demand_scenario_a_all_five_delivery_points():
+    res = client.post("/api/algo/plan", json=demand_payload({f"M{i}": 1 for i in range(1, 6)}))
+    assert res.status_code == 200
+    assert planned_sites(res.json()) == {"M1", "M2", "M3", "M4", "M5"}
+
+
+def test_demand_scenario_b_only_m3_m5_for_all_algorithms():
+    demands = {"M3": 2, "M5": 1}
+    for algorithm in ("GREEDY", "GA", "SA"):
+        res = client.post("/api/algo/plan", json=demand_payload(demands, algorithm=algorithm))
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert planned_sites(body) == {"M3", "M5"}
+        assert sum(route["total_load"] for route in body["routes"]) == 10
+        full_path = {site for route in body["routes"] for site in route["full_path"]}
+        assert full_path & {"M1", "M2", "M4"}  # 零需求节点仍可作为最短路途经点
+        for route in body["routes"]:
+            assert "M1" not in route["arrival_times"]
+            assert "M2" not in route["arrival_times"]
+            assert "M4" not in route["arrival_times"]
+
+
+def test_demand_scenario_c_no_delivery_task():
+    res = client.post("/api/algo/plan", json=demand_payload({}))
+    assert res.status_code == 400
+    assert res.json()["detail"] == "当前没有需要配送的站点"
+
+
+def test_demand_scenario_d_isolated_zero_demand_nodes_do_not_block():
+    isolated_zero_nodes = {"M1", "M2", "M4"}
+    edges = [
+        edge for edge in DEMAND_EDGES
+        if edge["from_no"] not in isolated_zero_nodes and edge["to_no"] not in isolated_zero_nodes
+    ]
+    res = client.post("/api/algo/plan", json=demand_payload({"M3": 1, "M5": 1}, edges=edges))
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert planned_sites(body) == {"M3", "M5"}
+    assert body["graph_summary"]["connected"] is False
+    assert set(body["graph_summary"]["unreachable_sites"]) == isolated_zero_nodes
+
+
+def test_demand_scenario_e_isolated_active_site_is_rejected():
+    edges = [edge for edge in DEMAND_EDGES if "M3" not in (edge["from_no"], edge["to_no"])]
+    res = client.post("/api/algo/plan", json=demand_payload({"M3": 1, "M5": 1}, edges=edges))
+    assert res.status_code == 400
+    assert "M3" in res.json()["detail"]
+    assert "不可达" in res.json()["detail"]
+
+
+def test_route_adjust_excludes_and_rejects_zero_demand_stops():
+    demands = {"M3": 1, "M5": 1}
+    base_res = client.post("/api/algo/plan", json=demand_payload(demands))
+    route = base_res.json()["routes"][0]
+    payload = {
+        **demand_payload(demands),
+        "routes": [{
+            "vehicle_id": route["vehicle_id"],
+            # 模拟旧结果中误留的零需求 M1，调整时应自动剔除。
+            "stop_sequence": ["C", "M1", *route["stop_sequence"][1:]],
+        }],
+        "target_vehicle_id": route["vehicle_id"],
+        "operation": "MOVE_UP",
+        "site_no": route["stop_sequence"][-2],
+    }
+    adjusted = client.post("/api/algo/route/adjust", json=payload)
+    assert adjusted.status_code == 200, adjusted.text
+    assert "M1" not in adjusted.json()["routes"][0]["stop_sequence"]
+
+    payload.update({"operation": "INSERT_AFTER", "site_no": "M1", "anchor_site_no": "C"})
+    rejected = client.post("/api/algo/route/adjust", json=payload)
+    assert rejected.status_code == 400
+    assert "零需求站点" in rejected.json()["detail"]

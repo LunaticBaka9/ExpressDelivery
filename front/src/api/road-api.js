@@ -22,6 +22,9 @@ export function createRoadApi(http) {
     updateStatus(id, status) {
       return http.put(`/roads/${id}/status`, { status })
     },
+    undo() {
+      return http.post('/roads/undo')
+    },
     remove(id) {
       return http.delete(`/roads/${id}`)
     },

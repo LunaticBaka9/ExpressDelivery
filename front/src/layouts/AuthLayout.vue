@@ -14,39 +14,11 @@ import { Van } from '@element-plus/icons-vue'
           <el-icon :size="24"><Van /></el-icon>
         </div>
         <p class="auth-eyebrow">EXPRESS DELIVERY SYSTEM</p>
-        <h1 class="auth-title">快送智配路径规划平台</h1>
+        <h1 class="auth-title">快递配送服务管理系统</h1>
         <p class="auth-desc">
-          面向同城快递与区域配送网点的路线调度、运力管理与协同运营平台。
+          用于快递网点管理、配送调度与物流协同。
         </p>
-
-        <div class="auth-feature-list">
-          <div class="auth-feature-item">
-            <span class="auth-feature-code">01</span>
-            <div>
-              <strong>网点与路网管理</strong>
-              <p>统一维护配送中心、合作商家、商品库存及道路通车状态</p>
-            </div>
-          </div>
-          <div class="auth-feature-item">
-            <span class="auth-feature-code">02</span>
-            <div>
-              <strong>配送调度与路线规划</strong>
-              <p>综合车辆载重、配送时段、优先级与路况评估，生成高效配送方案</p>
-            </div>
-          </div>
-          <div class="auth-feature-item">
-            <span class="auth-feature-code">03</span>
-            <div>
-              <strong>多角色协同与数据管理</strong>
-              <p>支持管理员、合作商家与配送员分级权限，提供 Excel 表格批量导入导出</p>
-            </div>
-          </div>
-        </div>
       </div>
-
-      <footer class="auth-brand-panel__footer">
-        <span>快送智配 · 城市配送调度管理平台</span>
-      </footer>
     </section>
 
     <main class="auth-form-panel">
@@ -68,7 +40,7 @@ import { Van } from '@element-plus/icons-vue'
 .auth-brand-panel {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   padding: 48px 52px;
   color: #e2e8f0;
   background: linear-gradient(160deg, #0f172a 0%, #16223d 55%, #0c1324 100%);
@@ -76,7 +48,9 @@ import { Van } from '@element-plus/icons-vue'
 }
 
 .auth-brand-panel__inner {
+  width: 100%;
   max-width: 460px;
+  margin: 0 auto;
 }
 
 .auth-logo {
@@ -111,52 +85,7 @@ import { Van } from '@element-plus/icons-vue'
   font-size: 14px;
   line-height: 1.7;
   color: #94a3b8;
-  margin-bottom: 36px;
-}
-
-.auth-feature-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.auth-feature-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px 16px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-left: 3px solid #3b82f6;
-  border-radius: 0;
-}
-
-.auth-feature-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-  font-weight: 700;
-  color: #60a5fa;
-  padding-top: 2px;
-}
-
-.auth-feature-item strong {
-  display: block;
-  font-size: 14px;
-  color: #f8fafc;
-  margin-bottom: 4px;
-}
-
-.auth-feature-item p {
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: #94a3b8;
-}
-
-.auth-brand-panel__footer {
-  padding-top: 24px;
-  font-size: 12px;
-  color: #64748b;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  margin-bottom: 0;
 }
 
 .auth-form-panel {

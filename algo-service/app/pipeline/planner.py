@@ -51,6 +51,13 @@ def _resolve_capacity_and_speed(
 
 def run_delivery_plan(req: PlanRequest) -> PlanResponse:
     """串联“路况评估 -> 无向图搜索 -> 智能优化 -> 链表解码 -> 规则校验”的端到端规划流水线。"""
+    delivery_nos = [
+        n.site_no for n in req.nodes
+        if n.site_no != req.center_no and n.demand > 0
+    ]
+    if not delivery_nos:
+        raise ValueError("当前没有需要配送的站点")
+
     max_capacity, vehicle_speed, legacy_vehicles = _resolve_capacity_and_speed(
         req.max_capacity, req.vehicle_speed, req.vehicles
     )
@@ -66,10 +73,16 @@ def run_delivery_plan(req: PlanRequest) -> PlanResponse:
         default_speed_km_per_min=vehicle_speed,
     )
     nodes_map = {n.site_no: n for n in req.nodes}
-    delivery_nos = [n.site_no for n in req.nodes if n.site_no != req.center_no]
-    all_target_nos = [req.center_no] + delivery_nos
+    # 零需求站点仍参与最短路矩阵，可作为途经节点，但不进入配送任务排列。
+    all_target_nos = [n.site_no for n in req.nodes]
 
     dist_matrix, time_matrix, path_matrix = pathfinder.build_all_pairs_matrix(all_target_nos)
+    unreachable = [
+        site_no for site_no in delivery_nos
+        if dist_matrix.get((req.center_no, site_no), 1e9) >= 1e8
+    ]
+    if unreachable:
+        raise ValueError("有配送需求的站点不可达: " + "、".join(unreachable))
     rule_engine = RuleEngine()
 
     if req.algorithm == "GA":
@@ -170,7 +183,11 @@ def adjust_delivery_route(req: RouteAdjustRequest) -> PlanResponse:
     route_lists = []
     target_list = None
     for snap in req.routes:
-        seq = list(snap.stop_sequence)
+        # 兼容旧规划快照：调整时去掉零需求停靠点，保留完整路网用于途经计算。
+        seq = [req.center_no] + [
+            site_no for site_no in snap.stop_sequence
+            if site_no != req.center_no and site_no in nodes_map and nodes_map[site_no].demand > 0
+        ] + [req.center_no]
         if len(seq) < 2:
             seq = [req.center_no, req.center_no]
         rl = DeliveryRouteLinkedList.from_stop_sequence(snap.vehicle_id, seq, nodes_map)
@@ -187,6 +204,8 @@ def adjust_delivery_route(req: RouteAdjustRequest) -> PlanResponse:
             raise ValueError(f"待插入站点不在当前场景中: {req.site_no}")
         if req.site_no == req.center_no:
             raise ValueError("不能将配送中心作为临时配送点插入")
+        if nodes_map[req.site_no].demand <= 0:
+            raise ValueError("零需求站点不能作为配送任务插入")
         anchor = req.anchor_site_no or req.center_no
         target_list.insert_after(anchor, RouteStopNode.from_node_dto(nodes_map[req.site_no]))
     elif op == "INSERT_BEFORE":
@@ -194,6 +213,8 @@ def adjust_delivery_route(req: RouteAdjustRequest) -> PlanResponse:
             raise ValueError(f"待插入站点不在当前场景中: {req.site_no}")
         if req.site_no == req.center_no:
             raise ValueError("不能将配送中心作为临时配送点插入")
+        if nodes_map[req.site_no].demand <= 0:
+            raise ValueError("零需求站点不能作为配送任务插入")
         anchor = req.anchor_site_no or req.center_no
         target_list.insert_before(anchor, RouteStopNode.from_node_dto(nodes_map[req.site_no]))
     elif op == "REMOVE":

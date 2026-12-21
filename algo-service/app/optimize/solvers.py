@@ -152,6 +152,8 @@ def decode_and_evaluate(
       - 统一运力模式（vehicles 为空）：按单车上限 max_capacity 自动切分为 V1, V2, ... 若干配送趟次；
       - 显式车队模式（兼容旧调用方传固定 vehicles）：按所传车辆数量与各自载重切分。
     """
+    # 统一防御直接调用：零需求站点即使出现在排列中也不生成配送停靠链。
+    order = [site_no for site_no in order if nodes_map[site_no].demand > 0]
     route_lists: List[DeliveryRouteLinkedList] = []
     idx = 0
     n = len(order)

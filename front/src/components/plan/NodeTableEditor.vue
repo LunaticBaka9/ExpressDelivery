@@ -78,6 +78,7 @@ function handleWindowChange(node, field, clockText) {
           :model-value="row.demand"
           :min="0"
           :step="1"
+          :precision="0"
           size="small"
           controls-position="right"
           :disabled="isCenter(row)"

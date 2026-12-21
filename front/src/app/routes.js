@@ -107,6 +107,19 @@ export const routes = [
         },
       },
       {
+        path: 'roads',
+        name: 'road-management',
+        component: () => import('../views/RoadManagementView.vue'),
+        meta: {
+          title: '道路管理',
+          subtitle: '维护正式道路通车状态并撤销最近一次状态变更',
+          icon: 'Connection',
+          nav: true,
+          requiresAuth: true,
+          roles: ['ADMIN'],
+        },
+      },
+      {
         path: 'centers',
         name: 'centers',
         component: () => import('../views/CenterView.vue'),

@@ -12,7 +12,11 @@ import { usePlanRunner } from '../composables/use-plan-runner.js'
 import { usePathSearch } from '../composables/use-path-search.js'
 import { useLayoutScroll } from '../composables/use-layout-scroll.js'
 import { createSampleScenario } from '../features/plan/sample-scenario.js'
-import { analyzeUndirectedConnectivity } from '../domain/plan/plan-validator.js'
+import {
+  analyzeUndirectedConnectivity,
+  getNodeDemand,
+  isDeliveryTask,
+} from '../domain/plan/plan-validator.js'
 import { formatDistance } from '../utils/formatters.js'
 import HelpTip from '../components/common/HelpTip.vue'
 import ReferenceSelector from '../components/plan/ReferenceSelector.vue'
@@ -92,16 +96,18 @@ const activeTab = ref('config')
 
 watch(activeTab, () => scrollToTop())
 
-const deliveryCount = computed(() => Math.max(0, nodes.value.length - 1))
-const totalWeight = computed(() =>
-  nodes.value
-    .filter((node) => node.siteType !== 'CENTER')
-    .reduce((sum, node) => sum + Number(node.weight || 0), 0),
-)
+const deliveryTaskNodes = computed(() => (
+  nodes.value.filter((node) => isDeliveryTask(node, centerNo.value))
+))
+const deliveryCount = computed(() => deliveryTaskNodes.value.length)
+const totalDemand = computed(() => (
+  deliveryTaskNodes.value.reduce((sum, node) => sum + getNodeDemand(node), 0)
+))
+const totalWeight = computed(() => (
+  deliveryTaskNodes.value.reduce((sum, node) => sum + Number(node.weight || 0), 0)
+))
 const hasOverweightStop = computed(() =>
-  nodes.value.some(
-    (node) => node.siteType !== 'CENTER' && Number(node.weight || 0) > Number(maxCapacity.value || 0),
-  ),
+  deliveryTaskNodes.value.some((node) => Number(node.weight || 0) > Number(maxCapacity.value || 0)),
 )
 const connectivity = computed(() =>
   analyzeUndirectedConnectivity(nodes.value, edges.value, centerNo.value),
@@ -277,7 +283,7 @@ async function handleSearch(payload) {
                 />
               </span>
               <span class="card-header__meta">
-                共 {{ nodes.length }} 站（含中心）· 总货重 {{ totalWeight.toFixed(1) }} kg
+                路网站点 {{ nodes.length }} · 实际配送 {{ deliveryCount }} · 总需求 {{ totalDemand }} 件 · 有效总货重 {{ totalWeight.toFixed(1) }} kg
               </span>
             </div>
           </template>
@@ -315,11 +321,12 @@ async function handleSearch(payload) {
           <div class="action-bar__info">
             <el-tag type="info" effect="plain">中心：{{ centerNo || '未选择' }}</el-tag>
             <el-tag type="info" effect="plain">配送点 {{ deliveryCount }}</el-tag>
+            <el-tag type="info" effect="plain">需求 {{ totalDemand }} 件</el-tag>
             <el-tag type="info" effect="plain">路段 {{ edges.length }}</el-tag>
             <el-tag type="info" effect="plain">单车上限 {{ Number(maxCapacity || 0).toFixed(0) }} kg</el-tag>
             <el-tag type="info" effect="plain">均速 {{ Number(vehicleSpeed || 0).toFixed(2) }} km/min</el-tag>
             <el-tag :type="hasOverweightStop ? 'danger' : 'success'" effect="light">
-              总货重 {{ totalWeight.toFixed(1) }} kg
+              有效总货重 {{ totalWeight.toFixed(1) }} kg
             </el-tag>
             <el-tag
               v-if="nodes.length > 1 && !connectivity.connected"

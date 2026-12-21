@@ -2,6 +2,8 @@
  * 模块职责：把前端场景模型转换为算法服务的请求体（camelCase -> snake_case），纯函数。
  */
 
+import { getNodeDemand, isDeliveryTask } from './plan-validator.js'
+
 function toNumber(value, fallback = 0) {
   const num = Number(value)
   return Number.isFinite(num) ? num : fallback
@@ -20,7 +22,7 @@ function toNodePayload(node) {
     coord_x: toNumber(node.coordX),
     coord_y: toNumber(node.coordY),
     coord_type: node.coordType ?? 'SIMULATED',
-    demand: Math.max(0, toNumber(node.demand)),
+    demand: Math.max(0, toInt(getNodeDemand(node))),
     weight: Math.max(0, toNumber(node.weight)),
     priority: Math.min(3, Math.max(1, toInt(node.priority, 1))),
     earliest_minute: Math.max(0, toInt(node.earliestMinute)),
@@ -127,6 +129,8 @@ export function buildRouteAdjustRequest({
     algorithm = 'GA',
   } = scenario
 
+  const nodeMap = new Map(nodes.map((node) => [node.siteNo, node]))
+
   return {
     center_no: centerNo,
     nodes: nodes.map(toNodePayload),
@@ -135,7 +139,12 @@ export function buildRouteAdjustRequest({
     vehicle_speed: Math.max(0.01, toNumber(vehicleSpeed, 0.5)),
     routes: routes.map((route) => ({
       vehicle_id: route.vehicleId,
-      stop_sequence: Array.isArray(route.stopSequence) ? [...route.stopSequence] : [],
+      // 旧结果中的零需求停靠点在调整时移除；完整 nodes/edges 仍原样传递以允许途经。
+      stop_sequence: Array.isArray(route.stopSequence)
+        ? route.stopSequence.filter((siteNo) => (
+          siteNo === centerNo || isDeliveryTask(nodeMap.get(siteNo), centerNo)
+        ))
+        : [],
     })),
     target_vehicle_id: targetVehicleId,
     operation,

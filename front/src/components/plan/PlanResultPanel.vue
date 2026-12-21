@@ -97,7 +97,7 @@ const series = computed(() => {
         <StatCard
           label="配送点 / 路线"
           :value="`${summary.stopCount} / ${summary.routeCount}`"
-          :hint="`总载重 ${formatNumber(summary.totalLoad, 1)} kg`"
+          :hint="`有效总货重 ${formatNumber(summary.totalLoad, 1)} kg`"
           icon="Van"
           tone="green"
         />

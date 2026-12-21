@@ -100,7 +100,10 @@ def plan_delivery(req: PlanRequest):
     任务 5 综合规划入口：
     调用 pipeline.planner.run_delivery_plan 完成“预测 -> 无向图最短路搜索 -> GA/SA 优化 -> 规则校验”全流程。
     """
-    return run_delivery_plan(req)
+    try:
+        return run_delivery_plan(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/algo/route/adjust", response_model=PlanResponse)

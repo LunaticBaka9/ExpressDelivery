@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import { ArrowDown, ArrowUp, Delete, Plus } from '@element-plus/icons-vue'
 import { PRIORITY_TAG_MAP } from '../../features/shared/enums.js'
 import { formatClock, formatDistance, formatNumber } from '../../utils/formatters.js'
+import { getNodeDemand } from '../../domain/plan/plan-validator.js'
 
 const props = defineProps({
   route: { type: Object, required: true },
@@ -62,7 +63,9 @@ const endNode = computed(() =>
 /** 当前场景中尚未在本车停靠的配送点，供临时插单选择 */
 const availableInsertSites = computed(() => {
   const existing = new Set(deliveryStops.value.map((s) => s.siteNo))
-  return props.nodes.filter((node) => node.siteType !== 'CENTER' && !existing.has(node.siteNo))
+  return props.nodes.filter((node) => (
+    node.siteType !== 'CENTER' && getNodeDemand(node) > 0 && !existing.has(node.siteNo)
+  ))
 })
 
 /** 允许作为“插在其后”的锚点选项（出发中心 + 本车已有配送点） */
