@@ -48,7 +48,7 @@ public class TabularDataExchangeService {
     }
 
     private static final List<String> USER_HEADERS = List.of(
-            "id", "username", "password", "phone", "role", "address", "coordX", "coordY", "signature", "status");
+            "id", "username", "password", "phone", "role", "address", "coordX", "coordY", "signature", "status", "merchantId");
     private static final List<String> CENTER_HEADERS = List.of(
             "id", "name", "code", "address", "coordX", "coordY", "maxCapacity", "vehicleCount",
             "defaultVehicleLoad", "openTime", "closeTime", "contactPhone", "status");
@@ -147,7 +147,8 @@ public class TabularDataExchangeService {
                 for (User u : userService.list()) {
                     rows.add(List.of(str(u.getId()), str(u.getUsername()), str(u.getPassword()),
                             str(u.getPhone()), str(u.getRole()), str(u.getAddress()),
-                            str(u.getCoordX()), str(u.getCoordY()), str(u.getSignature()), str(u.getStatus())));
+                            str(u.getCoordX()), str(u.getCoordY()), str(u.getSignature()), str(u.getStatus()),
+                            str(u.getMerchantId())));
                 }
                 yield new TablePayload("users", USER_HEADERS, rows);
             }
@@ -249,6 +250,10 @@ public class TabularDataExchangeService {
         user.setCoordY(parseDoubleNullable(cell(row, 7)));
         user.setSignature(cell(row, 8));
         user.setStatus(parseIntOrDefault(cell(row, 9), 1));
+        // 关联列追加在末尾，旧版 10 列 CSV/Excel 仍可导入且不会清空已有绑定。
+        if (row.size() > 10) {
+            user.setMerchantId(parseLongNullable(cell(row, 10)));
+        }
         user.setUpdateTime(now);
         if (existing != null) {
             userService.updateById(user);

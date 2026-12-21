@@ -6,8 +6,10 @@ import com.lunaticbaka.backend.entity.Merchant;
 import com.lunaticbaka.backend.entity.Product;
 import com.lunaticbaka.backend.entity.RoadEdge;
 import com.lunaticbaka.backend.entity.User;
+import com.lunaticbaka.backend.entity.Waybill;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
@@ -40,6 +42,7 @@ public class JsonFileStorageService {
     public static final String MERCHANTS_FILE = "merchants.json";
     public static final String PRODUCTS_FILE = "products.json";
     public static final String ROADS_FILE = "roads.json";
+    public static final String WAYBILLS_FILE = "waybills.json";
 
     private final Path dataDir;
     private final ObjectMapper objectMapper;
@@ -86,7 +89,7 @@ public class JsonFileStorageService {
             } catch (AtomicMoveNotSupportedException ex) {
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException ex) {
+        } catch (IOException | JacksonException ex) {
             throw new BusinessException(500, "写入数据文件失败 (" + filename + "): " + ex.getMessage());
         }
     }
@@ -98,11 +101,14 @@ public class JsonFileStorageService {
         }
         try {
             if (Files.size(target) == 0) {
-                return new ArrayList<>();
+                throw new BusinessException(500, "数据文件为空或已损坏 (" + filename + ")，已停止加载且不会覆盖原文件");
             }
             List<T> loaded = objectMapper.readValue(target.toFile(), typeRef);
-            return loaded == null ? new ArrayList<>() : loaded;
-        } catch (IOException ex) {
+            if (loaded == null) {
+                throw new BusinessException(500, "数据文件内容为 null 或已损坏 (" + filename + ")，已停止加载且不会覆盖原文件");
+            }
+            return loaded;
+        } catch (IOException | JacksonException ex) {
             throw new BusinessException(500, "读取数据文件失败 (" + filename + "): " + ex.getMessage());
         }
     }
@@ -147,11 +153,19 @@ public class JsonFileStorageService {
         writeList(ROADS_FILE, roads);
     }
 
+    public List<Waybill> loadWaybills() {
+        return readList(WAYBILLS_FILE, new TypeReference<>() {});
+    }
+
+    public void saveWaybills(List<Waybill> waybills) {
+        writeList(WAYBILLS_FILE, waybills);
+    }
+
     /**
      * 查看当前数据目录下所有 JSON 快照文件的元信息（用于前端展示与答辩验证）
      */
     public List<Map<String, Object>> listSnapshotFiles() {
-        List<String> files = List.of(USERS_FILE, CENTERS_FILE, MERCHANTS_FILE, PRODUCTS_FILE, ROADS_FILE);
+        List<String> files = List.of(USERS_FILE, CENTERS_FILE, MERCHANTS_FILE, PRODUCTS_FILE, ROADS_FILE, WAYBILLS_FILE);
         List<Map<String, Object>> result = new ArrayList<>();
         for (String name : files) {
             Path p = dataDir.resolve(name);

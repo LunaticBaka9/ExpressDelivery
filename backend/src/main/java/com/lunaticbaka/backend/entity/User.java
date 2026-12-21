@@ -1,6 +1,7 @@
 package com.lunaticbaka.backend.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -41,6 +42,12 @@ public class User implements Serializable {
      * 角色（ADMIN / CUSTOMER / COURIER / MERCHANT）
      */
     private String role;
+
+    /**
+     * 商家账号显式关联的商家 ID，仅 MERCHANT 使用；不能通过用户名或商家名称猜测关联。
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Long merchantId;
 
     /**
      * 默认收货地址

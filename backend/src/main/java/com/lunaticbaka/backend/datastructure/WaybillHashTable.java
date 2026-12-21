@@ -194,6 +194,7 @@ public class WaybillHashTable<V> {
         this.table = (EntryNode<V>[]) new EntryNode[DEFAULT_INITIAL_CAPACITY];
         this.threshold = Math.max(1, (int) (DEFAULT_INITIAL_CAPACITY * DEFAULT_LOAD_FACTOR));
         this.size = 0;
+        this.resizeCount = 0;
     }
 
     /**

@@ -1,0 +1,44 @@
+[ {
+  "id" : 1,
+  "waybillNo" : "TEST1",
+  "customerId" : 6,
+  "merchantId" : 1,
+  "courierId" : 4,
+  "productName" : "test",
+  "originStationId" : "CENTER:1",
+  "originStationName" : "主城区中心配送仓",
+  "destinationStationId" : "MERCHANT:1",
+  "destinationStationName" : "北区鲜果超市",
+  "currentStationId" : "CENTER:1",
+  "currentStationName" : "主城区中心配送仓",
+  "status" : "CANCELLED",
+  "priority" : 1,
+  "weight" : 1.0,
+  "createdAt" : "2026-12-21T20:38:20.785022249",
+  "updatedAt" : "2026-12-21T20:38:55.392320438",
+  "trackingEvents" : [ {
+    "id" : 1,
+    "eventType" : "CREATED",
+    "stationId" : "CENTER:1",
+    "stationName" : "主城区中心配送仓",
+    "description" : "运单已创建，等待发货",
+    "operatorId" : 1,
+    "createdAt" : "2026-12-21T20:38:20.785022249"
+  }, {
+    "id" : 2,
+    "eventType" : "ASSIGNED",
+    "stationId" : "CENTER:1",
+    "stationName" : "主城区中心配送仓",
+    "description" : "已分配给配送员账号 #4",
+    "operatorId" : 1,
+    "createdAt" : "2026-12-21T20:38:27.114557301"
+  }, {
+    "id" : 3,
+    "eventType" : "CANCELLED",
+    "stationId" : "CENTER:1",
+    "stationName" : "主城区中心配送仓",
+    "description" : "运单已取消",
+    "operatorId" : 1,
+    "createdAt" : "2026-12-21T20:38:55.392320438"
+  } ]
+} ]

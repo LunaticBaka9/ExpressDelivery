@@ -1,5 +1,5 @@
 <!--
-  模块职责：用户注册页面（直角风格，支持选择合作商家/配送员/顾客角色，注册成功后自动登录进入工作台）。
+  模块职责：公开顾客注册页面（直角风格，注册成功后自动登录进入“我的包裹”）。
   使用方式：由路由 /register 在 AuthLayout 下渲染。
 -->
 <script setup>
@@ -8,9 +8,10 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Location, Lock, Phone, User } from '@element-plus/icons-vue'
 import { useAuth } from '../composables/use-auth.js'
+import { getRoleHomePath } from '../app/routes.js'
 
 const router = useRouter()
-const { register } = useAuth()
+const { register, role } = useAuth()
 
 const formRef = ref(null)
 const submitting = ref(false)
@@ -19,18 +20,11 @@ const errorMessage = ref('')
 const form = reactive({
   username: '',
   phone: '',
-  role: 'MERCHANT',
   password: '',
   confirmPassword: '',
   address: '',
   signature: '',
 })
-
-const registerRoleOptions = [
-  { label: '合作商家 (MERCHANT)', value: 'MERCHANT' },
-  { label: '配送员 (COURIER)', value: 'COURIER' },
-  { label: '普通顾客 (CUSTOMER)', value: 'CUSTOMER' },
-]
 
 const rules = {
   username: [
@@ -41,7 +35,6 @@ const rules = {
     { required: true, message: '请输入手机号', trigger: 'blur' },
     { pattern: /^1\d{10}$/, message: '请输入有效的 11 位手机号', trigger: 'blur' },
   ],
-  role: [{ required: true, message: '请选择账号角色', trigger: 'change' }],
   password: [
     { required: true, message: '请输入登录密码', trigger: 'blur' },
     { min: 6, message: '密码长度不能少于 6 位', trigger: 'blur' },
@@ -72,12 +65,12 @@ async function handleSubmit() {
       username: form.username.trim(),
       password: form.password,
       phone: form.phone.trim(),
-      role: form.role,
+      role: 'CUSTOMER',
       address: form.address.trim(),
       signature: form.signature.trim(),
     })
     ElMessage.success('注册成功，已自动登录')
-    router.replace('/dashboard')
+    router.replace(getRoleHomePath(role.value))
   } catch (err) {
     errorMessage.value = err?.message || '注册失败，请检查输入信息'
   } finally {
@@ -90,7 +83,7 @@ async function handleSubmit() {
   <div class="auth-card">
     <div class="auth-card__header">
       <h2>注册新账号</h2>
-      <p>创建合作商家、配送员或顾客账号并接入配送调度系统</p>
+      <p>创建普通顾客账号，登录后可查询本人包裹与物流轨迹</p>
     </div>
 
     <el-alert
@@ -126,17 +119,6 @@ async function handleSubmit() {
           />
         </el-form-item>
       </div>
-
-      <el-form-item label="角色类型" prop="role">
-        <el-select v-model="form.role" style="width: 100%">
-          <el-option
-            v-for="opt in registerRoleOptions"
-            :key="opt.value"
-            :label="opt.label"
-            :value="opt.value"
-          />
-        </el-select>
-      </el-form-item>
 
       <div class="form-row">
         <el-form-item label="登录密码" prop="password">

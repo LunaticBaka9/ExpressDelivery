@@ -6,7 +6,12 @@
  */
 
 import { createRouter, createWebHistory } from 'vue-router'
-import { routes } from './routes.js'
+import {
+  getRoleHomePath,
+  isRouteAllowedForRole,
+  isSupportedRole,
+  routes,
+} from './routes.js'
 
 const APP_TITLE = '快送智配 · 配送路径规划平台'
 
@@ -32,17 +37,29 @@ export function createAppRouter({
     if (requiresAuth && !loggedIn) {
       return {
         name: 'login',
-        query: to.fullPath && to.fullPath !== '/dashboard' ? { redirect: to.fullPath } : undefined,
+        query: to.fullPath && !['/', '/dashboard'].includes(to.fullPath)
+          ? { redirect: to.fullPath }
+          : undefined,
       }
     }
 
-    if (guestOnly && loggedIn) {
-      return { path: '/dashboard' }
+    // 本地会话缺少有效角色时不能进入任何角色页面；清理后重新认证。
+    if (loggedIn && !isSupportedRole(currentRole)) {
+      authStore?.clearSession?.()
+      return { name: 'login' }
     }
 
-    const allowedRoles = to.meta?.roles
-    if (Array.isArray(allowedRoles) && allowedRoles.length > 0 && !allowedRoles.includes(currentRole)) {
-      return { path: '/dashboard' }
+    if (guestOnly && loggedIn) {
+      return { path: getRoleHomePath(currentRole) }
+    }
+
+    // 根路由没有固定首页，按当前角色选择工作台或我的包裹。
+    if (to.path === '/') {
+      return { path: getRoleHomePath(currentRole) }
+    }
+
+    if (!isRouteAllowedForRole(to, currentRole)) {
+      return { path: getRoleHomePath(currentRole) }
     }
 
     return true

@@ -1,6 +1,7 @@
 package com.lunaticbaka.backend.controller;
 
 import com.lunaticbaka.backend.auth.RequireRoles;
+import com.lunaticbaka.backend.auth.RoleConstants;
 import com.lunaticbaka.backend.common.Result;
 import com.lunaticbaka.backend.dto.plan.ConnectivityCheckRequest;
 import com.lunaticbaka.backend.dto.plan.DeliveryPlanRequest;
@@ -20,25 +21,25 @@ public class PlanController {
     private final PlanOrchestrationService planOrchestrationService;
 
     @PostMapping("/search")
-    @RequireRoles
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.COURIER})
     public Result<Map<String, Object>> search(@RequestBody PathSearchRequest request) {
         return Result.success(planOrchestrationService.searchPath(request));
     }
 
     @PostMapping("/connectivity")
-    @RequireRoles
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.COURIER})
     public Result<Map<String, Object>> checkConnectivity(@RequestBody ConnectivityCheckRequest request) {
         return Result.success(planOrchestrationService.checkConnectivity(request));
     }
 
     @PostMapping("/run")
-    @RequireRoles
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.COURIER})
     public Result<Map<String, Object>> runPlan(@RequestBody DeliveryPlanRequest request) {
         return Result.success(planOrchestrationService.runPlan(request));
     }
 
     @PostMapping("/route/adjust")
-    @RequireRoles
+    @RequireRoles({RoleConstants.ADMIN, RoleConstants.COURIER})
     public Result<Map<String, Object>> adjustRoute(@RequestBody RouteAdjustRequest request) {
         return Result.success(planOrchestrationService.adjustRoute(request));
     }

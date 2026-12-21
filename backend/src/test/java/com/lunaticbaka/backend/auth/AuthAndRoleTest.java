@@ -99,14 +99,19 @@ class AuthAndRoleTest {
         authService.logout(token);
         assertNull(authService.verifyToken(token));
 
-        // 公开注册：禁止直接注册 ADMIN，允许注册 COURIER 并自动签发 Token
+        // 公开注册：所有工作人员角色均不能自助注册，只能由管理员创建或授权。
         BusinessException adminBlocked = assertThrows(BusinessException.class,
                 () -> authService.register("hacker_admin", "123456", "13900001111", RoleConstants.ADMIN, "", ""));
-        assertEquals(400, adminBlocked.getCode());
+        assertEquals(403, adminBlocked.getCode());
 
-        Map<String, Object> regRes = authService.register("new_courier", "123456", "13900002222", RoleConstants.COURIER, "城西站", "新人配送员");
+        BusinessException courierBlocked = assertThrows(BusinessException.class,
+                () -> authService.register("new_courier", "123456", "13900002222", RoleConstants.COURIER, "城西站", "新人配送员"));
+        assertEquals(403, courierBlocked.getCode());
+
+        Map<String, Object> regRes = authService.register("new_customer", "123456", "13900002222", RoleConstants.CUSTOMER, "城西站", "普通用户");
         assertNotNull(regRes.get("token"));
-        assertNotNull(userService.getByUsername("new_courier"));
+        assertNotNull(userService.getByUsername("new_customer"));
+        assertEquals(RoleConstants.CUSTOMER, userService.getByUsername("new_customer").getRole());
     }
 
     @Test

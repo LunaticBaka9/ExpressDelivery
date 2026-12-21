@@ -4,15 +4,18 @@
 -->
 <script setup>
 import { useRouter } from 'vue-router'
+import { useAuth } from '../composables/use-auth.js'
+import { getRoleHomePath } from '../app/routes.js'
 
 const router = useRouter()
+const { role } = useAuth()
 </script>
 
 <template>
   <div class="not-found">
     <el-result icon="warning" title="404" sub-title="页面不存在或已被移除">
       <template #extra>
-        <el-button type="primary" @click="router.push('/dashboard')">返回运营概览</el-button>
+        <el-button type="primary" @click="router.push(getRoleHomePath(role))">返回首页</el-button>
       </template>
     </el-result>
   </div>

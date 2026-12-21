@@ -39,7 +39,6 @@ export const routes = [
   {
     path: '/',
     component: AppLayout,
-    redirect: '/dashboard',
     meta: { requiresAuth: true },
     children: [
       {
@@ -52,6 +51,46 @@ export const routes = [
           icon: 'DataAnalysis',
           nav: true,
           requiresAuth: true,
+          roles: ['ADMIN', 'MERCHANT', 'COURIER'],
+        },
+      },
+      {
+        path: 'my-parcels',
+        name: 'my-parcels',
+        component: () => import('../views/MyParcelsView.vue'),
+        meta: {
+          title: '我的包裹',
+          subtitle: '查询本人包裹的配送状态、最近站点与完整物流轨迹',
+          icon: 'Box',
+          nav: true,
+          requiresAuth: true,
+          roles: ['CUSTOMER'],
+        },
+      },
+      {
+        path: 'data-structures',
+        name: 'data-structure-analysis',
+        component: () => import('../views/DataStructureAnalysisView.vue'),
+        meta: {
+          title: '数据结构分析',
+          subtitle: '基于真实业务对象观察图、哈希表、双向链表、栈与队列',
+          icon: 'Share',
+          nav: true,
+          requiresAuth: true,
+          roles: ['ADMIN'],
+        },
+      },
+      {
+        path: 'waybills',
+        name: 'waybills',
+        component: () => import('../views/WaybillManagementView.vue'),
+        meta: {
+          title: '运单管理',
+          subtitle: '创建运单、分配配送员并登记发货、到站、派送与签收状态',
+          icon: 'Tickets',
+          nav: true,
+          requiresAuth: true,
+          roles: ['ADMIN', 'MERCHANT', 'COURIER'],
         },
       },
       {
@@ -64,6 +103,7 @@ export const routes = [
           icon: 'Guide',
           nav: true,
           requiresAuth: true,
+          roles: ['ADMIN', 'COURIER'],
         },
       },
       {
@@ -76,6 +116,7 @@ export const routes = [
           icon: 'OfficeBuilding',
           nav: true,
           requiresAuth: true,
+          roles: ['ADMIN'],
         },
       },
       {
@@ -88,6 +129,7 @@ export const routes = [
           icon: 'Shop',
           nav: true,
           requiresAuth: true,
+          roles: ['ADMIN', 'MERCHANT'],
         },
       },
       {
@@ -100,6 +142,7 @@ export const routes = [
           icon: 'Goods',
           nav: true,
           requiresAuth: true,
+          roles: ['ADMIN', 'MERCHANT'],
         },
       },
       {
@@ -144,4 +187,25 @@ export const navigationItems = workspaceChildren
 /** 按用户角色过滤侧边导航条目 */
 export function getNavigationItems(role) {
   return navigationItems.filter((item) => !item.roles || (role && item.roles.includes(role)))
+}
+
+const STAFF_ROLES = ['ADMIN', 'MERCHANT', 'COURIER']
+
+export function isSupportedRole(role) {
+  return role === 'CUSTOMER' || STAFF_ROLES.includes(role)
+}
+
+/** 所有角色落地页统一从这里派生，避免登录、守卫和根路由各写一套规则。 */
+export function getRoleHomePath(role) {
+  if (role === 'CUSTOMER') return '/my-parcels'
+  if (STAFF_ROLES.includes(role)) return '/dashboard'
+  return '/login'
+}
+
+/** 对 router.resolve() 结果的完整 matched 链校验角色。 */
+export function isRouteAllowedForRole(route, role) {
+  return (route?.matched ?? []).every((record) => {
+    const roles = record.meta?.roles
+    return !Array.isArray(roles) || roles.length === 0 || roles.includes(role)
+  })
 }

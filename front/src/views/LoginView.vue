@@ -8,10 +8,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import { useAuth } from '../composables/use-auth.js'
+import { getRoleHomePath, isRouteAllowedForRole } from '../app/routes.js'
 
 const route = useRoute()
 const router = useRouter()
-const { login } = useAuth()
+const { login, role } = useAuth()
 
 const formRef = ref(null)
 const submitting = ref(false)
@@ -51,9 +52,14 @@ async function handleSubmit() {
       password: form.password,
     })
     ElMessage.success(`欢迎回来，${res?.user?.username || form.username}`)
-    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    const candidate = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
       ? route.query.redirect
-      : '/dashboard'
+      : getRoleHomePath(role.value)
+    const resolved = router.resolve(candidate)
+    const guestTarget = resolved.matched.some((record) => record.meta?.guestOnly)
+    const redirect = !guestTarget && isRouteAllowedForRole(resolved, role.value)
+      ? candidate
+      : getRoleHomePath(role.value)
     router.replace(redirect)
   } catch (err) {
     errorMessage.value = err?.message || '登录失败，请检查用户名与密码'

@@ -1,5 +1,8 @@
 package com.lunaticbaka.backend.datastructure;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -38,6 +41,19 @@ public class TrackingDoublyLinkedList<T> {
         this.headSentinel.next = this.tailSentinel;
         this.tailSentinel.prev = this.headSentinel;
         this.size = 0;
+    }
+
+    /**
+     * JSON 数组恢复入口：逐节点重建 prev/next，不序列化或反序列化指针字段。
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public TrackingDoublyLinkedList(List<T> data) {
+        this();
+        if (data != null) {
+            for (T item : data) {
+                append(item);
+            }
+        }
     }
 
     /**
@@ -96,6 +112,7 @@ public class TrackingDoublyLinkedList<T> {
     /**
      * 正向遍历（按时间先后顺序），时间复杂度 O(n)
      */
+    @JsonValue
     public List<T> toListForward() {
         List<T> result = new ArrayList<>(size);
         Node<T> cur = headSentinel.next;

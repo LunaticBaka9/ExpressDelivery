@@ -82,14 +82,10 @@ public class AuthTokenService {
             throw new BusinessException(409, "用户名已存在: " + trimmedUsername);
         }
 
-        // 公开注册不允许直接注册为 ADMIN，仅允许 MERCHANT / COURIER / CUSTOMER
-        String normalizedRole = (role == null || role.isBlank())
-                ? RoleConstants.CUSTOMER
-                : role.trim().toUpperCase();
-        if (!RoleConstants.MERCHANT.equals(normalizedRole)
-                && !RoleConstants.COURIER.equals(normalizedRole)
-                && !RoleConstants.CUSTOMER.equals(normalizedRole)) {
-            throw new BusinessException(400, "公开注册仅支持选择合作商家、配送员或顾客角色");
+        // 工作人员必须由管理员在用户管理中创建或授权，公开注册不能自助提升权限。
+        String normalizedRole = RoleConstants.CUSTOMER;
+        if (role != null && !role.isBlank() && !RoleConstants.CUSTOMER.equalsIgnoreCase(role.trim())) {
+            throw new BusinessException(403, "公开注册仅允许普通用户，工作人员角色请联系管理员授权");
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -274,6 +270,7 @@ public class AuthTokenService {
         map.put("username", user.getUsername());
         map.put("phone", user.getPhone());
         map.put("role", user.getRole());
+        map.put("merchantId", user.getMerchantId());
         map.put("address", user.getAddress());
         map.put("coordX", user.getCoordX());
         map.put("coordY", user.getCoordY());

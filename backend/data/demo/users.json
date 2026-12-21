@@ -1,0 +1,9 @@
+[
+  {"id":1,"username":"admin","password":"123456","phone":"13800000001","role":"ADMIN","merchantId":null,"address":"演示调度大厅","coordX":0,"coordY":0,"avatar":"","signature":"演示管理员","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"},
+  {"id":10,"username":"customer_a","password":"123456","phone":"13800000010","role":"CUSTOMER","address":"演示小区 A","coordX":1,"coordY":1,"avatar":"","signature":"","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"},
+  {"id":11,"username":"customer_b","password":"123456","phone":"13800000011","role":"CUSTOMER","address":"演示小区 B","coordX":2,"coordY":2,"avatar":"","signature":"","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"},
+  {"id":20,"username":"merchant_a","password":"123456","phone":"13800000020","role":"MERCHANT","merchantId":1,"address":"演示商家甲","coordX":2,"coordY":3,"avatar":"","signature":"","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"},
+  {"id":21,"username":"merchant_b","password":"123456","phone":"13800000021","role":"MERCHANT","merchantId":2,"address":"演示商家乙","coordX":3,"coordY":-1,"avatar":"","signature":"","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"},
+  {"id":30,"username":"courier_a","password":"123456","phone":"13800000030","role":"COURIER","address":"演示配送员 A","coordX":0,"coordY":0,"avatar":"","signature":"","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"},
+  {"id":31,"username":"courier_b","password":"123456","phone":"13800000031","role":"COURIER","address":"演示配送员 B","coordX":0,"coordY":0,"avatar":"","signature":"","status":1,"createTime":"2026-12-01T08:00:00","updateTime":"2026-12-01T08:00:00"}
+]

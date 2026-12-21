@@ -8,6 +8,7 @@
 import {computed, onMounted} from 'vue'
 import {useRouter} from 'vue-router'
 import {useServices} from '../composables/use-services.js'
+import {useAuth} from '../composables/use-auth.js'
 import {useReferenceData} from '../composables/use-reference-data.js'
 import {summarizeDashboard} from '../domain/dashboard/dashboard-summary.js'
 import {CAPABILITIES} from '../features/dashboard/capabilities.js'
@@ -16,6 +17,10 @@ import StatCard from '../components/common/StatCard.vue'
 
 const services = useServices()
 const router = useRouter()
+const {role} = useAuth()
+const isAdmin = computed(() => role.value === 'ADMIN')
+const canPlan = computed(() => ['ADMIN', 'COURIER'].includes(role.value))
+const canManageMerchants = computed(() => ['ADMIN', 'MERCHANT'].includes(role.value))
 
 const {
     centers,
@@ -133,7 +138,12 @@ onMounted(loadReference)
                     <template #header>
                         <div class="card-header">
                             <span>库存预警</span>
-                            <el-button link type="primary" @click="router.push('/products')">
+                            <el-button
+                                v-if="canManageMerchants"
+                                link
+                                type="primary"
+                                @click="router.push('/products')"
+                            >
                                 去补货
                             </el-button>
                         </div>
@@ -161,12 +171,16 @@ onMounted(loadReference)
             </template>
 
             <div class="quick-actions">
-                <el-button type="primary" size="large" @click="router.push('/plan')">
+                <el-button type="primary" size="large" @click="router.push('/waybills')">
+                    管理运单
+                </el-button>
+                <el-button v-if="canPlan" type="primary" size="large" @click="router.push('/plan')">
                     运行配送规划
                 </el-button>
-                <el-button size="large" @click="router.push('/centers')">维护配送中心</el-button>
-                <el-button size="large" @click="router.push('/merchants')">维护商家</el-button>
-                <el-button size="large" @click="router.push('/users')">管理用户</el-button>
+                <el-button v-if="isAdmin" size="large" @click="router.push('/centers')">维护配送中心</el-button>
+                <el-button v-if="canManageMerchants" size="large" @click="router.push('/merchants')">维护商家</el-button>
+                <el-button v-if="canManageMerchants" size="large" @click="router.push('/products')">维护商品</el-button>
+                <el-button v-if="isAdmin" size="large" @click="router.push('/users')">管理用户</el-button>
             </div>
 
             <div class="capability-grid">

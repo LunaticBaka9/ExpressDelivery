@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.sql.ResultSet;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -49,6 +50,7 @@ public class DataBootstrapRunner implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             ensureRoadEdgesTableExists();
+            ensureUserMerchantLinkColumnExists();
             bootstrapUsers();
             bootstrapCenters();
             bootstrapMerchants();
@@ -57,6 +59,22 @@ public class DataBootstrapRunner implements ApplicationRunner {
             log.info("[HybridStorage] 启动文件数据加载与同步完成，数据目录: {}", fileStorageService.getDataDir());
         } catch (Exception ex) {
             log.warn("[HybridStorage] 启动自动同步跳过（可能尚未初始化数据库表）: {}", ex.getMessage());
+        }
+    }
+
+    /** 仅增加显式商家关联列，不修改任何已有账号角色或商家名称。 */
+    private void ensureUserMerchantLinkColumnExists() {
+        String checkSql = "SELECT COUNT(*) FROM information_schema.COLUMNS "
+                + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'merchant_id'";
+        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
+            try (ResultSet rs = stmt.executeQuery(checkSql)) {
+                if (rs.next() && rs.getLong(1) == 0) {
+                    stmt.execute("ALTER TABLE `users` ADD COLUMN `merchant_id` BIGINT DEFAULT NULL "
+                            + "COMMENT '商家账号显式关联的商家ID' AFTER `role`");
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("[HybridStorage] 自动检查 users.merchant_id 失败: {}", ex.getMessage());
         }
     }
 

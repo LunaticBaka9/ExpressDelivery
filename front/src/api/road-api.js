@@ -10,6 +10,9 @@ export function createRoadApi(http) {
     getById(id) {
       return http.get(`/roads/${id}`)
     },
+    history() {
+      return http.get('/roads/history')
+    },
     create(payload) {
       return http.post('/roads', payload)
     },
