@@ -49,7 +49,7 @@ onMounted(loadReference)
             show-icon
             :closable="false"
             :title="referenceError.message"
-            description="请先启动 Spring Boot 后端与算法服务；前端开发服务器已配置 /api 代理。"
+            description="数据加载失败，请确认后台服务已正常启动后重试。"
         />
 
         <div class="stat-grid">
@@ -156,7 +156,7 @@ onMounted(loadReference)
             <template #header>
                 <div class="card-header">
                     <span>快速开始</span>
-                    <span class="card-header__hint">小规模快递配送路径规划系统</span>
+                    <span class="card-header__hint">常用调度与基础数据入口</span>
                 </div>
             </template>
 
@@ -181,7 +181,6 @@ onMounted(loadReference)
                             <component :is="capability.icon"/>
                         </el-icon>
                         <strong>{{ capability.title }}</strong>
-                        <el-tag size="small" effect="plain">{{ capability.tag }}</el-tag>
                     </div>
                     <p>{{ capability.description }}</p>
                 </div>

@@ -13,14 +13,15 @@ algo-service 微服务入口模块（FastAPI）
     4. POST /api/algo/plan           -> 综合配送规划（串联 预测 -> 搜索 -> 优化 -> 规则推理）
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from app.pipeline.planner import run_delivery_plan
+from app.pipeline.planner import adjust_delivery_route, run_delivery_plan
 from app.schemas import (
     ConnectivityRequest,
     ConnectivityResponse,
     PlanRequest,
     PlanResponse,
+    RouteAdjustRequest,
     SearchRequest,
     SearchResponse,
 )
@@ -100,3 +101,15 @@ def plan_delivery(req: PlanRequest):
     调用 pipeline.planner.run_delivery_plan 完成“预测 -> 无向图最短路搜索 -> GA/SA 优化 -> 规则校验”全流程。
     """
     return run_delivery_plan(req)
+
+
+@app.post("/api/algo/route/adjust", response_model=PlanResponse)
+def adjust_route(req: RouteAdjustRequest):
+    """
+    基于双向链表的单车停靠序列局部动态调整入口（临时插单、撤单、上下调序、互换），
+    完成链表指针修改后自动重算相邻路段里程、到达时间、展开全路径与规则校验结果。
+    """
+    try:
+        return adjust_delivery_route(req)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

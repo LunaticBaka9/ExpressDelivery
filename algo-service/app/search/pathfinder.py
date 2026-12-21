@@ -21,11 +21,16 @@ from app.schemas import EdgeDTO, GraphSummaryDTO, NodeDTO, PathSegmentDTO
 INF = float("inf")
 UNREACHABLE_MATRIX_COST = 1e9
 
-
 class PathFinder:
     """基于纯双向无向图邻接矩阵的路网建模与最短路径搜索器"""
 
-    def __init__(self, nodes: List[NodeDTO], edges: List[EdgeDTO], traffic_factor: float = 1.0):
+    def __init__(
+        self,
+        nodes: List[NodeDTO],
+        edges: List[EdgeDTO],
+        traffic_factor: float = 1.0,
+        default_speed_km_per_min: float = 0.5,
+    ):
         self.nodes: Dict[str, NodeDTO] = {}
         self.idx_to_site: List[str] = []
         self.site_to_idx: Dict[str, int] = {}
@@ -78,7 +83,8 @@ class PathFinder:
                 self.edge_meta_adj[v][u] = None
                 continue
 
-            base_time = edge.base_time_min if edge.base_time_min is not None else edge.distance / 0.5
+            speed = default_speed_km_per_min if default_speed_km_per_min > 0 else 0.5
+            base_time = edge.base_time_min if edge.base_time_min is not None else edge.distance / speed
             actual_time = base_time * traffic_factor * edge.traffic_factor
 
             # 严格对称写入无向图邻接矩阵

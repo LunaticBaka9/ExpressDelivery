@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 /**
- * 自定义核心数据结构（四）：带头尾哨兵节点的双向链表（TrackingDoublyLinkedList）
+ * 【数据结构：双向链表（Doubly Linked List）——带头尾哨兵节点】
+ *
+ * <p>自定义核心数据结构（四）：带头尾哨兵节点的双向链表（TrackingDoublyLinkedList）
  *
  * <p>设计理由与业务对应：
  * 每票运单的物流流转轨迹（下单 -> 审核入队 -> AI规划派单 -> 揽收 -> 配送中 -> 签收/异常）
@@ -15,6 +17,7 @@ import java.util.NoSuchElementException;
  */
 public class TrackingDoublyLinkedList<T> {
 
+    /** 【数据结构：双向链表节点】包含前驱指针 prev 与后继指针 next，支持 O(1) 双向移动与尾删 */
     private static class Node<T> {
         T data;
         Node<T> prev;

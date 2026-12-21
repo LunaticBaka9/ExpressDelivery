@@ -1,40 +1,27 @@
 /**
- * 模块职责：配送规划的运行编排——场景校验 -> 构建请求 -> 调用算法接口 -> 归一化结果。
- *
- * 使用方式：
- *   const runner = usePlanRunner({ planApi: services.plan })
- *   const res = await runner.run(scenario.scenarioInput.value)
- *   if (res.ok) { ... } else if (res.validationErrors.length) { ... }
- *
- * 依赖注入：planApi 由调用方传入（只需实现 runPlan 方法），便于测试替换。
- * 说明：本模块不弹消息、不切换页签，交互提示由页面决定。
+ * 模块职责：配送规划与路线动态调整的运行编排——场景校验 -> 请求接口 -> 归一化结果。
  */
 
 import { computed, ref, shallowRef } from 'vue'
-import { buildPlanRequest } from '../domain/plan/plan-request.js'
+import { buildPlanRequest, buildRouteAdjustRequest } from '../domain/plan/plan-request.js'
 import { validateScenario } from '../domain/plan/plan-validator.js'
 import { normalizePlanResult } from '../domain/plan/plan-result.js'
 import { summarizePlanResult } from '../domain/plan/plan-summary.js'
 
 /**
- * @param {{ planApi: { runPlan: Function } }} options
+ * @param {{ planApi: { runPlan: Function, adjustRoute?: Function } }} options
  */
 export function usePlanRunner({ planApi }) {
   const result = shallowRef(null)
   const loading = ref(false)
+  const adjusting = ref(false)
   const error = ref(null)
   const validationErrors = ref([])
   const warnings = ref([])
   const lastRunAt = ref(null)
 
-  /** KPI 汇总（供页面直接展示） */
   const summary = computed(() => summarizePlanResult(result.value))
 
-  /**
-   * 运行配送规划。
-   * @param {object} scenario 场景编辑器输出的 scenarioInput
-   * @returns {Promise<{ ok: boolean, data?: object, error?: Error, validationErrors?: string[], warnings?: string[] }>}
-   */
   async function run(scenario) {
     validationErrors.value = []
     warnings.value = []
@@ -63,7 +50,41 @@ export function usePlanRunner({ planApi }) {
     }
   }
 
-  /** 清空规划结果与提示 */
+  /**
+   * 对当前规划结果中的某辆车执行局部动态调整（临时插单、撤单、上下调序、互换）并实时重算。
+   */
+  async function adjustRoute(scenario, { targetVehicleId, operation, siteNo, anchorSiteNo = null } = {}) {
+    if (!result.value || !planApi?.adjustRoute) {
+      return { ok: false, error: new Error('尚未生成可调整的配送路线') }
+    }
+    adjusting.value = true
+    error.value = null
+    try {
+      const payload = buildRouteAdjustRequest({
+        scenario,
+        routes: result.value.routes,
+        targetVehicleId,
+        operation,
+        siteNo,
+        anchorSiteNo,
+      })
+      const raw = await planApi.adjustRoute(payload)
+      const normalized = normalizePlanResult(raw)
+      // 保留原有优化过程曲线便于继续查看对照，同时更新最新路线、里程与规则校验
+      if (result.value.convergenceHistory?.length > 1 && normalized.convergenceHistory.length <= 1) {
+        normalized.convergenceHistory = [...result.value.convergenceHistory]
+      }
+      result.value = normalized
+      lastRunAt.value = new Date()
+      return { ok: true, data: normalized }
+    } catch (err) {
+      error.value = err
+      return { ok: false, error: err }
+    } finally {
+      adjusting.value = false
+    }
+  }
+
   function clear() {
     result.value = null
     error.value = null
@@ -72,5 +93,17 @@ export function usePlanRunner({ planApi }) {
     lastRunAt.value = null
   }
 
-  return { result, loading, error, validationErrors, warnings, lastRunAt, summary, run, clear }
+  return {
+    result,
+    loading,
+    adjusting,
+    error,
+    validationErrors,
+    warnings,
+    lastRunAt,
+    summary,
+    run,
+    adjustRoute,
+    clear,
+  }
 }

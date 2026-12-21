@@ -1,17 +1,10 @@
 <!--
-  模块职责：配送规划工作台——装配场景编辑器、算法参数、路径搜索与结果展示。
-  使用方式：由路由 /plan 渲染。
-  数据链路（严格分层）：
-    services（注入）-> useReferenceData（数据加载）
-    -> useScenarioEditor（场景状态 + 领域工厂）
-    -> usePlanRunner / usePathSearch（校验 + 请求 + 结果归一化）
-    -> PlanResultPanel / PathSearchPanel（展示）
-  本页面只做组件编排与交互提示，不直接写接口地址、不内嵌算法逻辑。
+  模块职责：配送规划工作台——装配场景选择器、调度策略与运力参数、配送站点（HH:mm 时间窗）、配送路网（拓扑+邻接矩阵）、最短路径查询与结果展示。
 -->
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { MagicStick } from '@element-plus/icons-vue'
+import { MagicStick, RefreshLeft } from '@element-plus/icons-vue'
 import { useServices } from '../composables/use-services.js'
 import { useReferenceData } from '../composables/use-reference-data.js'
 import { useScenarioEditor } from '../composables/use-scenario-editor.js'
@@ -21,10 +14,10 @@ import { useLayoutScroll } from '../composables/use-layout-scroll.js'
 import { createSampleScenario } from '../features/plan/sample-scenario.js'
 import { analyzeUndirectedConnectivity } from '../domain/plan/plan-validator.js'
 import { formatDistance } from '../utils/formatters.js'
+import HelpTip from '../components/common/HelpTip.vue'
 import ReferenceSelector from '../components/plan/ReferenceSelector.vue'
 import AlgorithmSettings from '../components/plan/AlgorithmSettings.vue'
 import NodeTableEditor from '../components/plan/NodeTableEditor.vue'
-import VehicleEditor from '../components/plan/VehicleEditor.vue'
 import EdgeTableEditor from '../components/plan/EdgeTableEditor.vue'
 import PathSearchPanel from '../components/plan/PathSearchPanel.vue'
 import PlanResultPanel from '../components/plan/PlanResultPanel.vue'
@@ -52,8 +45,9 @@ const scenario = useScenarioEditor()
 const {
   nodes,
   edges,
-  vehicles,
   centerNo,
+  maxCapacity,
+  vehicleSpeed,
   algorithm,
   gaGenerations,
   saIterations,
@@ -70,22 +64,21 @@ const {
   removeEdge,
   updateNode,
   updateEdge,
-  updateVehicle,
-  addVehicle,
-  removeVehicle,
   reset: resetScenario,
   applySample,
 } = scenario
 
-/** 规划运行器与最短路径搜索器（注入 services.plan） */
+/** 规划运行器与最短路径搜索器 */
 const {
   result,
   loading: running,
+  adjusting,
   error: runError,
   validationErrors,
   warnings,
   summary,
   run,
+  adjustRoute,
 } = usePlanRunner({ planApi: services.plan })
 
 const {
@@ -97,24 +90,23 @@ const {
 
 const activeTab = ref('config')
 
-// 页签切换（包括运行完成后自动跳到结果页）时回到顶部，避免继承上一页签的滚动位置
 watch(activeTab, () => scrollToTop())
 
-/** 简单派生统计（纯展示用途） */
 const deliveryCount = computed(() => Math.max(0, nodes.value.length - 1))
 const totalWeight = computed(() =>
   nodes.value
     .filter((node) => node.siteType !== 'CENTER')
     .reduce((sum, node) => sum + Number(node.weight || 0), 0),
 )
-const totalCapacity = computed(() =>
-  vehicles.value.reduce((sum, vehicle) => sum + Number(vehicle.maxLoad || 0), 0),
+const hasOverweightStop = computed(() =>
+  nodes.value.some(
+    (node) => node.siteType !== 'CENTER' && Number(node.weight || 0) > Number(maxCapacity.value || 0),
+  ),
 )
 const connectivity = computed(() =>
   analyzeUndirectedConnectivity(nodes.value, edges.value, centerNo.value),
 )
 
-/** 拉取基础数据成功后自动生成场景 */
 async function loadReferenceData() {
   const response = await loadReference()
   if (response.ok) {
@@ -132,7 +124,6 @@ function handleMerchantsChange(merchantIds) {
   selectMerchants(merchantIds)
 }
 
-/** 载入内置示例场景（后端无数据时也可体验完整流程） */
 function handleSample() {
   applySample(createSampleScenario())
   activeTab.value = 'config'
@@ -163,7 +154,6 @@ function handleReset() {
   ElMessage.info('场景已清空，可重新导入数据或加载示例场景')
 }
 
-/** 运行配送规划：校验 -> 请求算法 -> 归一化 -> 切到结果页 */
 async function handleRun() {
   const response = await run(scenarioInput.value)
   if (response.ok) {
@@ -173,12 +163,22 @@ async function handleRun() {
   }
   if (response.validationErrors?.length) {
     ElMessage.warning(`场景校验未通过：${response.validationErrors[0]}`)
+    scrollToTop()
     return
   }
   ElMessage.error(response.error?.message || '规划运行失败')
+  scrollToTop()
 }
 
-/** 最短路径搜索 */
+async function handleAdjustRoute(adjustPayload) {
+  const response = await adjustRoute(scenarioInput.value, adjustPayload)
+  if (response.ok) {
+    ElMessage.success(`路线已更新：总里程 ${formatDistance(summary.value?.totalDistance ?? 0)}`)
+    return
+  }
+  ElMessage.error(response.error?.message || '路线调整失败')
+}
+
 async function handleSearch(payload) {
   const response = await runPathSearch({
     nodes: nodes.value,
@@ -199,16 +199,47 @@ async function handleSearch(payload) {
     ElMessage.warning('起点与终点在当前路网中不可达')
   }
 }
-
-function handleVehicleUpdate({ index, patch }) {
-  updateVehicle(index, patch)
-}
 </script>
 
 <template>
   <div class="page-stack">
     <el-tabs v-model="activeTab" class="plan-tabs">
       <el-tab-pane label="① 场景与参数" name="config">
+        <div class="config-alerts" v-if="validationErrors.length || warnings.length || runError">
+          <el-alert
+            v-if="validationErrors.length"
+            type="warning"
+            show-icon
+            :closable="false"
+            :title="`场景校验未通过（${validationErrors.length} 项）`"
+          >
+            <ul class="message-list">
+              <li v-for="(message, index) in validationErrors" :key="index">{{ message }}</li>
+            </ul>
+          </el-alert>
+
+          <el-alert
+            v-if="warnings.length"
+            type="info"
+            show-icon
+            :closable="false"
+            title="运行提示"
+          >
+            <ul class="message-list">
+              <li v-for="(message, index) in warnings" :key="index">{{ message }}</li>
+            </ul>
+          </el-alert>
+
+          <el-alert
+            v-if="runError"
+            type="error"
+            show-icon
+            :closable="false"
+            :title="runError.message"
+            description="服务暂不可用，请确认后台调度服务已正常启动后重试。"
+          />
+        </div>
+
         <div class="config-grid">
           <ReferenceSelector
             :centers="centers"
@@ -228,109 +259,89 @@ function handleVehicleUpdate({ index, patch }) {
             v-model:algorithm="algorithm"
             v-model:gaGenerations="gaGenerations"
             v-model:saIterations="saIterations"
+            v-model:maxCapacity="maxCapacity"
+            v-model:vehicleSpeed="vehicleSpeed"
             v-model:environment="environment"
             v-model:enablePrediction="enablePrediction"
           />
         </div>
 
-        <el-card shadow="never" class="panel-card">
+        <el-card shadow="never" class="panel-card section-card">
           <template #header>
             <div class="card-header">
-              <span>③ 配送站点</span>
-              <span class="card-header__hint">
-                重量单位 kg，时间单位为「当日分钟数」；配送中心行不可编辑重量与优先级
+              <span class="card-header__title">
+                ③ 配送站点
+                <HelpTip
+                  content="重量单位为 kg；最早/最晚到达以 HH:mm 选择，提交规划时自动换算为当日分钟数（0~1440）。配送中心行不可编辑重量、优先级与时间窗。"
+                  :max-width="300"
+                />
+              </span>
+              <span class="card-header__meta">
+                共 {{ nodes.length }} 站（含中心）· 总货重 {{ totalWeight.toFixed(1) }} kg
               </span>
             </div>
           </template>
           <NodeTableEditor :nodes="nodes" @update-node="({ siteNo, patch }) => updateNode(siteNo, patch)" />
         </el-card>
 
-        <el-row :gutter="16">
-          <el-col :xs="24" :lg="13">
-            <el-card shadow="never" class="panel-card">
-              <template #header>
-                <div class="card-header">
-                  <span>④ 配送车队</span>
-                  <span class="card-header__hint">载重约束由规则引擎校验</span>
-                </div>
-              </template>
-              <VehicleEditor
-                :vehicles="vehicles"
-                @update-vehicle="handleVehicleUpdate"
-                @add="addVehicle"
-                @remove="removeVehicle"
-              />
-            </el-card>
-          </el-col>
-          <el-col :xs="24" :lg="11">
-            <el-card shadow="never" class="panel-card">
-              <template #header>
-                <div class="card-header">
-                  <span>⑤ 双向无向路网</span>
-                  <span class="card-header__hint">支持通车/封路切换与自定义道路</span>
-                </div>
-              </template>
-              <EdgeTableEditor
-                :edges="edges"
-                :nodes="nodes"
-                :connectivity="connectivity"
-                @update-edge="({ index, patch }) => updateEdge(index, patch)"
-                @add-edge="handleAddEdge"
-                @remove-edge="handleRemoveEdge"
-                @regenerate="handleRegenerateEdges"
-              />
-            </el-card>
-          </el-col>
-        </el-row>
+        <el-card shadow="never" class="panel-card section-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-header__title">
+                ④ 配送路网
+                <HelpTip
+                  content="道路默认双向通行；关闭「通车状态」或在拓扑预览中点击连线即可切换封路断开，最短路径与配送规划将自动绕行或提示不可达。支持查看对称邻接矩阵。"
+                  :max-width="320"
+                />
+              </span>
+              <span class="card-header__meta">
+                通车 {{ connectivity.openEdgeCount }} 条 · 封路 {{ connectivity.closedEdgeCount }} 条
+              </span>
+            </div>
+          </template>
+          <EdgeTableEditor
+            :edges="edges"
+            :nodes="nodes"
+            :connectivity="connectivity"
+            @update-edge="({ index, patch }) => updateEdge(index, patch)"
+            @add-edge="handleAddEdge"
+            @remove-edge="handleRemoveEdge"
+            @regenerate="handleRegenerateEdges"
+          />
+        </el-card>
 
-        <el-alert
-          v-if="validationErrors.length"
-          type="warning"
-          show-icon
-          :closable="false"
-          :title="`场景校验未通过（${validationErrors.length} 项）`"
-        >
-          <ul class="message-list">
-            <li v-for="(message, index) in validationErrors" :key="index">{{ message }}</li>
-          </ul>
-        </el-alert>
-
-        <el-alert
-          v-if="warnings.length"
-          type="info"
-          show-icon
-          :closable="false"
-          title="运行提示"
-        >
-          <ul class="message-list">
-            <li v-for="(message, index) in warnings" :key="index">{{ message }}</li>
-          </ul>
-        </el-alert>
-
-        <el-alert
-          v-if="runError"
-          type="error"
-          show-icon
-          :closable="false"
-          :title="runError.message"
-          description="请确认 Spring Boot 后端（8080）与 Python 算法服务（8000）已启动。"
-        />
-
-        <el-card shadow="never" class="panel-card action-bar">
+        <!-- 吸底操作栏 -->
+        <div class="sticky-action-bar">
           <div class="action-bar__info">
             <el-tag type="info" effect="plain">中心：{{ centerNo || '未选择' }}</el-tag>
             <el-tag type="info" effect="plain">配送点 {{ deliveryCount }}</el-tag>
             <el-tag type="info" effect="plain">路段 {{ edges.length }}</el-tag>
-            <el-tag type="info" effect="plain">车辆 {{ vehicles.length }}</el-tag>
-            <el-tag :type="totalWeight > totalCapacity ? 'danger' : 'success'" effect="light">
-              总重 {{ totalWeight.toFixed(1) }} / 运力 {{ totalCapacity.toFixed(1) }} kg
+            <el-tag type="info" effect="plain">单车上限 {{ Number(maxCapacity || 0).toFixed(0) }} kg</el-tag>
+            <el-tag type="info" effect="plain">均速 {{ Number(vehicleSpeed || 0).toFixed(2) }} km/min</el-tag>
+            <el-tag :type="hasOverweightStop ? 'danger' : 'success'" effect="light">
+              总货重 {{ totalWeight.toFixed(1) }} kg
+            </el-tag>
+            <el-tag
+              v-if="nodes.length > 1 && !connectivity.connected"
+              type="danger"
+              effect="light"
+            >
+              路网未连通（不可达 {{ connectivity.unreachableSites.length }} 站）
+            </el-tag>
+            <el-tag
+              v-if="validationErrors.length"
+              type="warning"
+              effect="dark"
+              class="clickable-tag"
+              @click="scrollToTop"
+            >
+              校验未通过 {{ validationErrors.length }} 项 ↑
             </el-tag>
           </div>
           <div class="action-bar__actions">
-            <el-button @click="handleReset">重置场景</el-button>
+            <el-button :icon="RefreshLeft" @click="handleReset">重置场景</el-button>
             <el-button
               type="primary"
-              size="large"
               :icon="MagicStick"
               :loading="running"
               @click="handleRun"
@@ -338,7 +349,7 @@ function handleVehicleUpdate({ index, patch }) {
               运行配送规划
             </el-button>
           </div>
-        </el-card>
+        </div>
       </el-tab-pane>
 
       <el-tab-pane label="② 最短路径" name="search">
@@ -353,7 +364,14 @@ function handleVehicleUpdate({ index, patch }) {
       </el-tab-pane>
 
       <el-tab-pane label="③ 规划结果" name="result">
-        <PlanResultPanel :result="result" :nodes="nodes" :edges="edges" :loading="running" />
+        <PlanResultPanel
+          :result="result"
+          :nodes="nodes"
+          :edges="edges"
+          :loading="running"
+          :adjusting="adjusting"
+          @adjust-route="handleAdjustRoute"
+        />
       </el-tab-pane>
     </el-tabs>
   </div>
@@ -369,20 +387,19 @@ function handleVehicleUpdate({ index, patch }) {
 .plan-tabs :deep(.el-tabs__item) {
   font-weight: 500;
 }
+.config-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
 .config-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
-.el-row {
-  margin-bottom: 0;
-}
-.el-row + .el-card,
-.el-card + .el-row {
-  margin-top: 16px;
-}
-.el-row .el-col {
+.section-card {
   margin-bottom: 16px;
 }
 .card-header {
@@ -392,7 +409,12 @@ function handleVehicleUpdate({ index, patch }) {
   gap: 12px;
   font-weight: 600;
 }
-.card-header__hint {
+.card-header__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-header__meta {
   font-size: 12px;
   font-weight: 400;
   color: var(--app-text-tertiary);
@@ -403,12 +425,20 @@ function handleVehicleUpdate({ index, patch }) {
   font-size: 12.5px;
   line-height: 1.8;
 }
-.action-bar :deep(.el-card__body) {
+.sticky-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding: 12px 20px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--app-border);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
 }
 .action-bar__info {
   display: flex;
@@ -418,7 +448,11 @@ function handleVehicleUpdate({ index, patch }) {
 }
 .action-bar__actions {
   display: flex;
+  align-items: center;
   gap: 10px;
+}
+.clickable-tag {
+  cursor: pointer;
 }
 @media (max-width: 1100px) {
   .config-grid {

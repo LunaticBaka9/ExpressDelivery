@@ -48,7 +48,7 @@ export const routes = [
         component: () => import('../views/DashboardView.vue'),
         meta: {
           title: '运营概览',
-          subtitle: '配送网络基础数据、库存预警与系统能力总览',
+          subtitle: '配送网络基础数据、库存预警与日常调度总览',
           icon: 'DataAnalysis',
           nav: true,
           requiresAuth: true,
@@ -60,7 +60,7 @@ export const routes = [
         component: () => import('../views/PlanView.vue'),
         meta: {
           title: '配送规划',
-          subtitle: '构建场景，运行路径搜索、智能优化、规则校验与拥堵预测',
+          subtitle: '配置配送站点、车辆与路网条件，查询可达路径并生成配送方案',
           icon: 'Guide',
           nav: true,
           requiresAuth: true,

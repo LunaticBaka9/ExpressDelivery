@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 自定义核心数据结构（三）：链地址法动态扩容哈希表（WaybillHashTable）
+ * 【数据结构：动态数组（哈希桶数组）+ 单向链表（拉链法冲突链）+ 哈希表（Hash Table）】
+ *
+ * <p>自定义核心数据结构（三）：链地址法动态扩容哈希表（WaybillHashTable）
  *
  * <p>设计理由与业务对应：
  * 物流系统中需要根据运单号（或站点编号）进行高频查重与精确检索。
- * 本类手工实现哈希散列（扰动函数 + 2^k 掩码取模）、拉链法冲突解决与负载因子（0.75）触发的 2 倍 rehash，
+ * 底层采用“动态数组 {@code EntryNode<V>[] table} + 单向链表 {@code EntryNode<V>}”组合结构，
+ * 手工实现哈希散列（扰动函数 + 2^k 掩码取模）、拉链法冲突解决与负载因子（0.75）触发的 2 倍 rehash，
  * 保证平均 O(1) 的查找、插入与删除性能，并可实时观测桶利用率与最大冲突链长。
  */
 public class WaybillHashTable<V> {
@@ -18,6 +21,7 @@ public class WaybillHashTable<V> {
     private static final int DEFAULT_INITIAL_CAPACITY = 16;
     private static final double DEFAULT_LOAD_FACTOR = 0.75;
 
+    /** 【数据结构：单向链表节点】解决哈希冲突的拉链节点，通过 next 指针串接同桶元素 */
     private static class EntryNode<V> {
         final String key;
         final int hash;
@@ -32,6 +36,7 @@ public class WaybillHashTable<V> {
         }
     }
 
+    /** 【数据结构：数组】底层哈希桶数组（长度始终为 2 的幂次，负载因子超 0.75 时 2 倍扩容） */
     private EntryNode<V>[] table;
     private int size;
     private int threshold;

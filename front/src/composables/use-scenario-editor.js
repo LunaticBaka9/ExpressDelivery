@@ -1,21 +1,15 @@
 /**
- * 模块职责：配送规划场景编辑器状态——配送中心/商家选择、站点表、纯双向无向路网、车队与算法参数。
+ * 模块职责：配送规划场景编辑器状态——配送中心/商家选择、站点表、纯双向无向路网、统一运力与调度参数。
  */
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { appConfig } from '../config/app-config.js'
-import { MAX_VEHICLES } from '../features/plan/constants.js'
 import {
   buildSparseRoadNetworkEdges,
   computeEuclideanDistance,
   createRoadEdge,
   undirectedEdgeKey,
 } from '../domain/plan/edge-factory.js'
-import {
-  buildVehicles,
-  createVehicle,
-  nextVehicleId,
-} from '../domain/plan/vehicle-factory.js'
 import {
   createCenterSite,
   createMerchantSite,
@@ -32,8 +26,11 @@ export function useScenarioEditor({ defaults } = {}) {
 
   const nodes = ref([])
   const edges = ref([])
-  const vehicles = ref([])
   const centerNo = ref('')
+
+  /** 统一运力参数：单车默认最大载重（kg）与平均行驶速度（km/min） */
+  const maxCapacity = ref(settings.vehicleMaxLoad)
+  const vehicleSpeed = ref(settings.vehicleSpeedKmPerMin)
 
   const algorithm = ref(settings.algorithm)
   const gaGenerations = ref(settings.gaGenerations)
@@ -50,7 +47,8 @@ export function useScenarioEditor({ defaults } = {}) {
     centerNo: centerNo.value,
     nodes: nodes.value,
     edges: edges.value,
-    vehicles: vehicles.value,
+    maxCapacity: maxCapacity.value,
+    vehicleSpeed: vehicleSpeed.value,
     algorithm: algorithm.value,
     environment: environment.value,
     enablePrediction: enablePrediction.value,
@@ -58,7 +56,18 @@ export function useScenarioEditor({ defaults } = {}) {
     saIterations: saIterations.value,
   }))
 
+  // 平均行驶速度调整时，同步按新速度重算当前所有路段的基准通行耗时
+  watch(vehicleSpeed, (nextSpeed) => {
+    const speed = Number(nextSpeed)
+    if (!(speed > 0) || !edges.value.length) return
+    edges.value = edges.value.map((edge) => ({
+      ...edge,
+      baseTimeMin: Math.round((Number(edge.distance || 0.01) / speed) * 100) / 100,
+    }))
+  })
+
   function resolvePersistedOrSparseEdges(centerId, sites) {
+    const speed = Number(vehicleSpeed.value) > 0 ? Number(vehicleSpeed.value) : settings.vehicleSpeedKmPerMin
     const siteSet = new Set(sites.map((s) => s.siteNo))
     const persisted = (reference.value.roads ?? []).filter(
       (r) =>
@@ -80,9 +89,9 @@ export function useScenarioEditor({ defaults } = {}) {
             fromNo: r.fromSiteNo,
             toNo: r.toSiteNo,
             distance: r.distance,
-            baseTimeMin: r.baseTimeMin,
+            baseTimeMin: Math.round((Number(r.distance || 0.01) / speed) * 100) / 100,
             status: r.status ?? 1,
-            speedKmPerMin: settings.vehicleSpeedKmPerMin,
+            speedKmPerMin: speed,
             roadLevel: r.roadLevel || 'NORMAL',
             trafficFactor: r.trafficFactor ?? 1.0,
           }),
@@ -91,7 +100,7 @@ export function useScenarioEditor({ defaults } = {}) {
       return mapped
     }
     return buildSparseRoadNetworkEdges(sites, {
-      speedKmPerMin: settings.vehicleSpeedKmPerMin,
+      speedKmPerMin: speed,
     })
   }
 
@@ -101,7 +110,6 @@ export function useScenarioEditor({ defaults } = {}) {
     if (!center) {
       nodes.value = []
       edges.value = []
-      vehicles.value = []
       centerNo.value = ''
       return
     }
@@ -125,12 +133,10 @@ export function useScenarioEditor({ defaults } = {}) {
 
     nodes.value = sites
     centerNo.value = centerSite.siteNo
+    maxCapacity.value = Number(center.defaultVehicleLoad) > 0
+      ? Number(center.defaultVehicleLoad)
+      : settings.vehicleMaxLoad
     edges.value = resolvePersistedOrSparseEdges(center.id, sites)
-    vehicles.value = buildVehicles({
-      count: center.vehicleCount || settings.vehicleCount,
-      maxLoad: center.defaultVehicleLoad || settings.vehicleMaxLoad,
-      speedKmPerMin: settings.vehicleSpeedKmPerMin,
-    })
   }
 
   function applyReferenceData(centers = [], merchants = [], roads = []) {
@@ -151,7 +157,6 @@ export function useScenarioEditor({ defaults } = {}) {
     if (!center) {
       nodes.value = []
       edges.value = []
-      vehicles.value = []
       centerNo.value = ''
       return
     }
@@ -187,14 +192,13 @@ export function useScenarioEditor({ defaults } = {}) {
     rebuild()
   }
 
-  /** 依据当前站点坐标重新生成稀疏双向无向路网（非全连接） */
   function regenerateEdges() {
+    const speed = Number(vehicleSpeed.value) > 0 ? Number(vehicleSpeed.value) : settings.vehicleSpeedKmPerMin
     edges.value = buildSparseRoadNetworkEdges(nodes.value, {
-      speedKmPerMin: settings.vehicleSpeedKmPerMin,
+      speedKmPerMin: speed,
     })
   }
 
-  /** 新增一条双向无向道路，若无向边已存在则拒绝重复添加 */
   function addEdge({ fromNo, toNo, distance, status = 1 } = {}) {
     if (!fromNo || !toNo || fromNo === toNo) {
       return { ok: false, message: '请选择两个不同的站点' }
@@ -212,6 +216,7 @@ export function useScenarioEditor({ defaults } = {}) {
         : u && v
           ? Math.max(0.5, computeEuclideanDistance(u, v))
           : 1.0
+    const speed = Number(vehicleSpeed.value) > 0 ? Number(vehicleSpeed.value) : settings.vehicleSpeedKmPerMin
 
     edges.value = [
       ...edges.value,
@@ -220,7 +225,7 @@ export function useScenarioEditor({ defaults } = {}) {
         toNo,
         distance: dist,
         status,
-        speedKmPerMin: settings.vehicleSpeedKmPerMin,
+        speedKmPerMin: speed,
       }),
     ]
     return { ok: true }
@@ -241,39 +246,17 @@ export function useScenarioEditor({ defaults } = {}) {
     if (!target) return
     Object.assign(target, { ...patch, bidirectional: true })
     if (patch.distance !== undefined && patch.baseTimeMin === undefined && Number(patch.distance) > 0) {
-      const speed = settings.vehicleSpeedKmPerMin > 0 ? settings.vehicleSpeedKmPerMin : 0.5
+      const speed = Number(vehicleSpeed.value) > 0 ? Number(vehicleSpeed.value) : settings.vehicleSpeedKmPerMin
       target.baseTimeMin = Math.round((Number(patch.distance) / speed) * 100) / 100
     }
-  }
-
-  function updateVehicle(index, patch = {}) {
-    const target = vehicles.value[index]
-    if (!target) return
-    Object.assign(target, patch)
-  }
-
-  function addVehicle() {
-    if (vehicles.value.length >= MAX_VEHICLES) return
-    vehicles.value = [
-      ...vehicles.value,
-      createVehicle({
-        vehicleId: nextVehicleId(vehicles.value),
-        maxLoad: settings.vehicleMaxLoad,
-        speedKmPerMin: settings.vehicleSpeedKmPerMin,
-      }),
-    ]
-  }
-
-  function removeVehicle(index) {
-    if (vehicles.value.length <= 1) return
-    vehicles.value = vehicles.value.filter((_, itemIndex) => itemIndex !== index)
   }
 
   function reset() {
     nodes.value = []
     edges.value = []
-    vehicles.value = []
     centerNo.value = ''
+    maxCapacity.value = settings.vehicleMaxLoad
+    vehicleSpeed.value = settings.vehicleSpeedKmPerMin
     isSample.value = false
     reference.value = { centers: [], merchants: [], roads: [], centerId: null, merchantIds: [] }
   }
@@ -283,7 +266,8 @@ export function useScenarioEditor({ defaults } = {}) {
     centerNo.value = sample.centerNo
     nodes.value = (sample.nodes ?? []).map((node) => ({ ...node }))
     edges.value = (sample.edges ?? []).map((edge) => ({ ...edge, bidirectional: true }))
-    vehicles.value = (sample.vehicles ?? []).map((vehicle) => ({ ...vehicle }))
+    if (Number(sample.maxCapacity) > 0) maxCapacity.value = Number(sample.maxCapacity)
+    if (Number(sample.vehicleSpeed) > 0) vehicleSpeed.value = Number(sample.vehicleSpeed)
     if (sample.environment) environment.value = { ...environment.value, ...sample.environment }
     if (sample.algorithm) algorithm.value = sample.algorithm
     isSample.value = true
@@ -293,8 +277,9 @@ export function useScenarioEditor({ defaults } = {}) {
   return {
     nodes,
     edges,
-    vehicles,
     centerNo,
+    maxCapacity,
+    vehicleSpeed,
     algorithm,
     gaGenerations,
     saIterations,
@@ -312,9 +297,6 @@ export function useScenarioEditor({ defaults } = {}) {
     removeEdge,
     updateNode,
     updateEdge,
-    updateVehicle,
-    addVehicle,
-    removeVehicle,
     reset,
     applySample,
   }

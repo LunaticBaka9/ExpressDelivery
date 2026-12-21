@@ -48,3 +48,24 @@ export function formatClock(minutes) {
         normalized % 60,
     ).padStart(2, '0')}`
 }
+
+/**
+ * 将时间窗分钟数（0..1440）格式化为 'HH:mm'，保留 1440 -> '24:00' 的日终语义。
+ */
+export function formatWindowClock(minutes) {
+    const total = Number(minutes)
+    if (!Number.isFinite(total) || total <= 0) return '00:00'
+    const clamped = Math.min(1440, Math.round(total))
+    if (clamped === 1440) return '24:00'
+    return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
+}
+
+/**
+ * 将时间窗字符串（'00:00'..'24:00'）解析为当日分钟数（0..1440）；非法返回 null。
+ */
+export function parseWindowClock(text) {
+    if (typeof text !== 'string') return null
+    const trimmed = text.trim()
+    if (trimmed === '24:00') return 1440
+    return parseClock(trimmed)
+}

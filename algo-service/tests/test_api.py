@@ -166,3 +166,136 @@ def test_plan_reports_hard_violation_when_road_blocked():
     body = res.json()
     assert body["rule_report"]["feasible"] is False
     assert any(v["rule_name"] == "ROUTE_UNREACHABLE" for v in body["rule_report"]["violations"])
+
+
+def test_route_linked_list_pointer_operations_and_adjust_api():
+    from app.datastructure.route_linked_list import DeliveryRouteLinkedList, RouteStopNode
+
+    nodes_map = {n["site_no"]: NodeDTO(**n) for n in SAMPLE_NODES}
+    ll = DeliveryRouteLinkedList("V1")
+    assert ll.is_empty()
+
+    # 空链表头插与尾插边界
+    ll.insert_head(RouteStopNode.from_node_dto(nodes_map["A01"]))
+    assert ll.head is ll.tail and ll.size == 1
+    ll.append(RouteStopNode.from_node_dto(nodes_map["B01"]))
+    ll.append(RouteStopNode.from_node_dto(nodes_map["C01"]))
+    ll.append(RouteStopNode.from_node_dto(nodes_map["A01"]))
+    assert ll.to_stop_sequence() == ["A01", "B01", "C01", "A01"]
+
+    # 临时插单、调序、撤单
+    ll.insert_after("B01", RouteStopNode.from_node_dto(nodes_map["D01"]))
+    assert ll.to_stop_sequence() == ["A01", "B01", "D01", "C01", "A01"]
+    assert ll.move_up("D01") is True
+    assert ll.to_stop_sequence() == ["A01", "D01", "B01", "C01", "A01"]
+    assert ll.move_up("D01") is False  # 不能越过出发中心 head
+    ll.remove_by_site_no("B01")
+    assert ll.to_stop_sequence() == ["A01", "D01", "C01", "A01"]
+
+    # 端到端接口测试：插单 -> 调序 -> 撤单
+    base_plan = client.post(
+        "/api/algo/plan",
+        json={
+            "center_no": "A01",
+            "nodes": SAMPLE_NODES,
+            "edges": SAMPLE_EDGES,
+            "vehicles": [{"vehicle_id": "V1", "max_load": 100.0}],
+            "algorithm": "GA",
+        },
+    ).json()
+    route = base_plan["routes"][0]
+    assert len(route["stop_chain"]) == len(route["stop_sequence"])
+    assert route["stop_chain"][0]["prev_site_no"] is None
+    assert route["stop_chain"][-1]["next_site_no"] is None
+
+    # 撤单移除 E01
+    removed_res = client.post(
+        "/api/algo/route/adjust",
+        json={
+            "center_no": "A01",
+            "nodes": SAMPLE_NODES,
+            "edges": SAMPLE_EDGES,
+            "vehicles": [{"vehicle_id": "V1", "max_load": 100.0}],
+            "routes": [{"vehicle_id": "V1", "stop_sequence": route["stop_sequence"]}],
+            "target_vehicle_id": "V1",
+            "operation": "REMOVE",
+            "site_no": "E01",
+        },
+    )
+    assert removed_res.status_code == 200
+    after_remove = removed_res.json()["routes"][0]
+    assert "E01" not in after_remove["stop_sequence"]
+
+    # 临时插单：把 E01 插回中心 A01 之后首位
+    inserted_res = client.post(
+        "/api/algo/route/adjust",
+        json={
+            "center_no": "A01",
+            "nodes": SAMPLE_NODES,
+            "edges": SAMPLE_EDGES,
+            "vehicles": [{"vehicle_id": "V1", "max_load": 100.0}],
+            "routes": [{"vehicle_id": "V1", "stop_sequence": after_remove["stop_sequence"]}],
+            "target_vehicle_id": "V1",
+            "operation": "INSERT_AFTER",
+            "site_no": "E01",
+            "anchor_site_no": "A01",
+        },
+    )
+    assert inserted_res.status_code == 200
+    after_insert = inserted_res.json()["routes"][0]
+    assert after_insert["stop_sequence"][1] == "E01"
+    assert after_insert["stop_chain"][1]["prev_site_no"] == "A01"
+
+
+def test_unified_capacity_and_speed_without_vehicles_list():
+    # 不传 vehicles 列表，仅传统一运力参数 max_capacity / vehicle_speed
+    # 总重 20+30+25+15 = 90kg，设单车上限 50kg -> 自动切分为多趟且全部满足载重约束
+    res = client.post(
+        "/api/algo/plan",
+        json={
+            "center_no": "A01",
+            "nodes": SAMPLE_NODES,
+            "edges": SAMPLE_EDGES,
+            "max_capacity": 50.0,
+            "vehicle_speed": 0.4,
+            "algorithm": "GA",
+            "env_features": {"hour_of_day": 10, "weather": "SUNNY", "is_weekend": False},
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body["routes"]) >= 2
+    assert all(r["total_load"] <= 50.0 + 1e-6 for r in body["routes"])
+    assert body["rule_report"]["feasible"] is True
+
+    # 动态插单时同样只需传 max_capacity / vehicle_speed，超载后应触发 CAPACITY_LIMIT 违规
+    first_route = body["routes"][0]
+    other_site = next(
+        n["site_no"]
+        for n in SAMPLE_NODES
+        if n["site_no"] != "A01" and n["site_no"] not in first_route["stop_sequence"]
+    )
+    adj_res = client.post(
+        "/api/algo/route/adjust",
+        json={
+            "center_no": "A01",
+            "nodes": SAMPLE_NODES,
+            "edges": SAMPLE_EDGES,
+            "max_capacity": 50.0,
+            "vehicle_speed": 0.4,
+            "routes": [
+                {"vehicle_id": r["vehicle_id"], "stop_sequence": r["stop_sequence"]}
+                for r in body["routes"]
+            ],
+            "target_vehicle_id": first_route["vehicle_id"],
+            "operation": "INSERT_AFTER",
+            "site_no": other_site,
+            "anchor_site_no": "A01",
+        },
+    )
+    assert adj_res.status_code == 200
+    adj_body = adj_res.json()
+    updated_first = adj_body["routes"][0]
+    assert updated_first["stop_sequence"][1] == other_site
+    if updated_first["total_load"] > 50.0:
+        assert any(v["rule_name"] == "CAPACITY_LIMIT" for v in adj_body["rule_report"]["violations"])

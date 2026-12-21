@@ -1,51 +1,40 @@
 /**
- * 模块职责：仪表盘“系统能力”静态说明数据，对应 README 中的五个任务目标。
- *
- * 使用方式：
- *   import { CAPABILITIES } from '../features/dashboard/capabilities.js'
- *   <div v-for="item in CAPABILITIES" :key="item.title">...</div>
- *
- * 说明：纯静态展示数据，与后端状态无关；修改文案只需改此处。
+ * 模块职责：仪表盘“快速开始”下方的核心功能卡片静态说明数据。
  */
 
 export const CAPABILITIES = [
   {
     key: 'search',
-    title: '路径搜索',
-    description: 'Dijkstra / A* 算法在模拟路网中搜索最短配送路径。',
-    tag: '搜索与规划',
+    title: '路径查询',
+    description: '计算站点间可达路径与行驶距离，查看中转节点与分段耗时。',
     icon: 'Guide',
     tone: 'blue',
   },
   {
     key: 'optimize',
-    title: '智能优化',
-    description: '遗传算法与模拟退火优化总路程、总时间与车辆分配。',
-    tag: '智能优化',
+    title: '路线规划',
+    description: '综合车辆运力、配送时限与优先级，生成合理的多车配送方案。',
     icon: 'MagicStick',
     tone: 'purple',
   },
   {
     key: 'rules',
-    title: '规则引擎',
-    description: '产生式规则校验载重、时间窗与优先级顺序，输出可行性与罚分。',
-    tag: '知识表示',
+    title: '配送规则',
+    description: '维护载重上限、配送时段与加急优先约束，实时核验方案可行性。',
     icon: 'SetUp',
     tone: 'orange',
   },
   {
     key: 'predict',
-    title: '需求预测',
-    description: '随机森林根据时段、天气与周末预测路网拥堵系数。',
-    tag: '机器学习',
+    title: '路况评估',
+    description: '结合时段、天气与工作日条件评估通行状况，动态修正预计耗时。',
     icon: 'TrendCharts',
     tone: 'green',
   },
   {
     key: 'integration',
-    title: '系统集成',
-    description: '预测 → 搜索 → 优化 → 规则校验全链路在规划页一键运行。',
-    tag: '综合集成',
+    title: '一键调度',
+    description: '整合站点、车队与路网状态，快速完成配送方案测算与结果查看。',
     icon: 'Connection',
     tone: 'red',
   },

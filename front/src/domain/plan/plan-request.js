@@ -56,20 +56,12 @@ function toEdgePayload(edge) {
   return payload
 }
 
-/** 车辆模型 -> 算法 VehicleDTO */
-function toVehiclePayload(vehicle) {
-  return {
-    vehicle_id: vehicle.vehicleId,
-    max_load: Math.max(0.01, toNumber(vehicle.maxLoad, 100)),
-    speed_km_per_min: Math.max(0.01, toNumber(vehicle.speedKmPerMin, 0.5)),
-  }
-}
-
 export function buildPlanRequest({
   centerNo,
   nodes = [],
   edges = [],
-  vehicles = [],
+  maxCapacity = 100,
+  vehicleSpeed = 0.5,
   algorithm = 'GA',
   environment = {},
   enablePrediction = true,
@@ -80,7 +72,8 @@ export function buildPlanRequest({
     center_no: centerNo,
     nodes: nodes.map(toNodePayload),
     edges: edges.map(toEdgePayload),
-    vehicles: vehicles.map(toVehiclePayload),
+    max_capacity: Math.max(0.01, toNumber(maxCapacity, 100)),
+    vehicle_speed: Math.max(0.01, toNumber(vehicleSpeed, 0.5)),
     algorithm,
     env_features: {
       hour_of_day: Math.min(23, Math.max(0, toInt(environment.hourOfDay, 10))),
@@ -109,5 +102,51 @@ export function buildConnectivityRequest({ nodes = [], edges = [], centerNo = nu
     edges: edges.map(toEdgePayload),
     center_no: centerNo,
     traversal,
+  }
+}
+
+/**
+ * 构建车辆路线动态调整请求（临时插单、撤单、上下调序、互换）。
+ */
+export function buildRouteAdjustRequest({
+  scenario = {},
+  routes = [],
+  targetVehicleId,
+  operation,
+  siteNo,
+  anchorSiteNo = null,
+} = {}) {
+  const {
+    centerNo,
+    nodes = [],
+    edges = [],
+    maxCapacity = 100,
+    vehicleSpeed = 0.5,
+    environment = {},
+    enablePrediction = true,
+    algorithm = 'GA',
+  } = scenario
+
+  return {
+    center_no: centerNo,
+    nodes: nodes.map(toNodePayload),
+    edges: edges.map(toEdgePayload),
+    max_capacity: Math.max(0.01, toNumber(maxCapacity, 100)),
+    vehicle_speed: Math.max(0.01, toNumber(vehicleSpeed, 0.5)),
+    routes: routes.map((route) => ({
+      vehicle_id: route.vehicleId,
+      stop_sequence: Array.isArray(route.stopSequence) ? [...route.stopSequence] : [],
+    })),
+    target_vehicle_id: targetVehicleId,
+    operation,
+    site_no: siteNo,
+    anchor_site_no: anchorSiteNo || null,
+    env_features: {
+      hour_of_day: Math.min(23, Math.max(0, toInt(environment.hourOfDay, 10))),
+      weather: environment.weather ?? 'SUNNY',
+      is_weekend: Boolean(environment.isWeekend),
+    },
+    enable_prediction: Boolean(enablePrediction),
+    algorithm,
   }
 }

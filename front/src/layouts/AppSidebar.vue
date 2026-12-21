@@ -46,8 +46,8 @@ const emit = defineEmits(['navigate'])
     </el-menu>
 
     <div v-if="!collapsed" class="sidebar__footer">
-      <span>课程设计 · 2026</span>
-      <span>Vue 3 + Element Plus</span>
+      <span>快送智配调度平台</span>
+      <span>Express Delivery</span>
     </div>
   </aside>
 </template>

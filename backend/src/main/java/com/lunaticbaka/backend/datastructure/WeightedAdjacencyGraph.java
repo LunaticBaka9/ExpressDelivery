@@ -1,25 +1,27 @@
 package com.lunaticbaka.backend.datastructure;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 
 /**
- * 自定义核心数据结构（一）：带权邻接表图（WeightedAdjacencyGraph）
+ * 【数据结构：图（带权邻接表）+ 单向链表（EdgeNode）+ 动态数组（vertices/visited）+ 循环队列（BFS）】
+ *
+ * <p>自定义核心数据结构（一）：带权邻接表图（WeightedAdjacencyGraph）
  *
  * <p>严格对齐纯双向无向图语义：
+ * - 顶点表使用动态数组 {@code List<VertexEntry>} 配合自定义哈希表 {@code WaybillHashTable} 实现 O(1) 索引；
+ * - 每个顶点的邻接边采用手写单向链表 {@code EdgeNode} 头插法存储，稀疏图空间复杂度 O(V + E)；
  * - 道路默认双向对称写入，且支持通车状态（1-通车，0-封路/不可通行）；
- * - 连通性检测（BFS / DFS）仅沿通车道路（status == 1）遍历；
+ * - 连通性检测（BFS）使用自定义循环数组队列 {@link DispatchCircularQueue} 仅沿通车道路（status == 1）遍历；
  * - 保留原有方法签名以兼容既有单元测试。
  */
 public class WeightedAdjacencyGraph {
 
     /**
-     * 邻接表中的边节点（单向链表结构）
+     * 【数据结构：单向链表节点】邻接表中的边节点（通过 next 指针串联同一顶点的全部邻接路段）
      */
     public static class EdgeNode {
         private final String targetSiteNo;
@@ -250,14 +252,15 @@ public class WeightedAdjacencyGraph {
         if (n == 1) {
             return true;
         }
+        // 【数据结构：布尔数组 + 自定义循环队列】用于 BFS 按层遍历图顶点
         boolean[] visited = new boolean[n];
-        Queue<Integer> queue = new ArrayDeque<>();
+        DispatchCircularQueue<Integer> queue = new DispatchCircularQueue<>(Math.max(n, 4));
         visited[0] = true;
-        queue.offer(0);
+        queue.enqueue(0);
         int visitedCount = 0;
 
         while (!queue.isEmpty()) {
-            int u = queue.poll();
+            int u = queue.dequeue();
             visitedCount++;
             EdgeNode edge = vertices.get(u).firstEdge;
             while (edge != null) {
@@ -265,7 +268,7 @@ public class WeightedAdjacencyGraph {
                     Integer v = indexTable.get(edge.targetSiteNo);
                     if (v != null && !visited[v]) {
                         visited[v] = true;
-                        queue.offer(v);
+                        queue.enqueue(v);
                     }
                 }
                 edge = edge.next;
@@ -312,20 +315,21 @@ public class WeightedAdjacencyGraph {
         if (startIdx == null) {
             throw new IllegalArgumentException("起始站点不存在: " + startSiteNo);
         }
+        // 【数据结构：布尔数组 + 自定义循环队列】从起点出发执行 BFS 标记可达节点
         boolean[] visited = new boolean[n];
-        Queue<Integer> queue = new ArrayDeque<>();
+        DispatchCircularQueue<Integer> queue = new DispatchCircularQueue<>(Math.max(n, 4));
         visited[startIdx] = true;
-        queue.offer(startIdx);
+        queue.enqueue(startIdx);
 
         while (!queue.isEmpty()) {
-            int u = queue.poll();
+            int u = queue.dequeue();
             EdgeNode edge = vertices.get(u).firstEdge;
             while (edge != null) {
                 if (edge.status == 1) {
                     Integer v = indexTable.get(edge.targetSiteNo);
                     if (v != null && !visited[v]) {
                         visited[v] = true;
-                        queue.offer(v);
+                        queue.enqueue(v);
                     }
                 }
                 edge = edge.next;

@@ -1,23 +1,29 @@
 package com.lunaticbaka.backend.graph;
 
+import com.lunaticbaka.backend.datastructure.DispatchCircularQueue;
 import com.lunaticbaka.backend.model.ShortestPathResult;
 import com.lunaticbaka.backend.model.SiteNode;
 
 import java.util.*;
 
 /**
- * 纯双向无向图邻接矩阵模型：
+ * 【数据结构：二维数组（邻接矩阵）+ 哈希表（编号索引）+ 循环队列（BFS）】
+ *
+ * <p>纯双向无向图邻接矩阵模型：
  * 1. 所有节点（配送中心与配送点）统一纳入图顶点索引 0 .. V-1；
- * 2. 对称存储邻接矩阵：matrix[u][v] == matrix[v][u]；
+ * 2. 【数据结构：二维动态数组】对称存储邻接矩阵 {@code double[V][V]}：matrix[u][v] == matrix[v][u]；
  * 3. 支持道路通车状态（1-通车，0-封路/不可通行），封路或无连线节点对为 INF；
- * 4. 提供 BFS/DFS 连通性检测与基于无向邻接矩阵的 Dijkstra 最短路搜索（含中转节点序列）。
+ * 4. 【数据结构：循环队列】BFS 连通性检测使用自定义 {@link DispatchCircularQueue} 按层遍历；
+ * 5. 提供 DFS 递归连通性检测与基于无向邻接矩阵的 Dijkstra 最短路搜索（含中转节点序列）。
  */
 public class UndirectedRoadGraph {
 
     public static final double INF = 1e12;
 
     private final List<SiteNode> sites = new ArrayList<>();
+    /** 【数据结构：哈希表】站点编号 -> 顶点下标 的 O(1) 映射索引 */
     private final Map<String, Integer> siteIndexMap = new LinkedHashMap<>();
+    /** 【数据结构：二维数组】距离与通行时间的对称邻接矩阵 */
     private double[][] distMatrix = new double[0][0];
     private double[][] timeMatrix = new double[0][0];
     private int openEdgeCount = 0;
@@ -121,17 +127,18 @@ public class UndirectedRoadGraph {
         if (n == 0) return false;
         if (n == 1) return true;
         boolean[] visited = new boolean[n];
-        Queue<Integer> queue = new ArrayDeque<>();
+        // 【数据结构：自定义循环数组队列】BFS 按层扩展，FIFO 保证先访问离起点更近的顶点
+        DispatchCircularQueue<Integer> queue = new DispatchCircularQueue<>(Math.max(n, 4));
         visited[0] = true;
-        queue.offer(0);
+        queue.enqueue(0);
         int count = 0;
         while (!queue.isEmpty()) {
-            int u = queue.poll();
+            int u = queue.dequeue();
             count++;
             for (int v = 0; v < n; v++) {
                 if (v != u && distMatrix[u][v] < INF && !visited[v]) {
                     visited[v] = true;
-                    queue.offer(v);
+                    queue.enqueue(v);
                 }
             }
         }

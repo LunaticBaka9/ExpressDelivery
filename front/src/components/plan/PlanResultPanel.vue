@@ -29,7 +29,11 @@ const props = defineProps({
   edges: { type: Array, default: () => [] },
   /** 运行中状态 */
   loading: { type: Boolean, default: false },
+  /** 动态调整路线中状态 */
+  adjusting: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['adjust-route'])
 
 const summary = computed(() => summarizePlanResult(props.result))
 
@@ -86,7 +90,7 @@ const series = computed(() => {
         <StatCard
           label="最晚返回时刻"
           :value="formatClock(summary.makespanMin)"
-          hint="算法返回的当日分钟数（含等待）"
+          hint="最晚返仓时间（含站点等待）"
           icon="Timer"
           tone="purple"
         />
@@ -98,9 +102,9 @@ const series = computed(() => {
           tone="green"
         />
         <StatCard
-          label="预测拥堵系数"
+          label="路况通行系数"
           :value="formatNumber(summary.predictedTrafficFactor, 2)"
-          hint="随机森林预测的通行时间倍率"
+          hint="结合时段与天气评估的通行时间倍率"
           icon="TrendCharts"
           tone="orange"
         />
@@ -122,8 +126,8 @@ const series = computed(() => {
           <el-card shadow="never" class="panel-card">
             <template #header>
               <div class="card-header">
-                <span>算法收敛曲线</span>
-                <span class="card-header__hint">代价越小越好</span>
+                <span>方案优化趋势</span>
+                <span class="card-header__hint">综合成本越低越优</span>
               </div>
             </template>
             <ConvergenceChart :series="series" />
@@ -135,7 +139,7 @@ const series = computed(() => {
         <template #header>
           <div class="card-header">
             <span>车辆配送路线</span>
-            <span class="card-header__hint">停靠顺序与预计到达时间</span>
+            <span class="card-header__hint">支持单车临时插单、移除停靠点与顺序微调，实时重算里程与时限</span>
           </div>
         </template>
         <div class="route-grid">
@@ -145,6 +149,8 @@ const series = computed(() => {
             :route="route"
             :nodes="nodes"
             :color="VEHICLE_COLORS[index % VEHICLE_COLORS.length]"
+            :adjusting="adjusting"
+            @adjust="emit('adjust-route', $event)"
           />
         </div>
       </el-card>
@@ -152,7 +158,7 @@ const series = computed(() => {
       <el-card shadow="never" class="panel-card">
         <template #header>
           <div class="card-header">
-            <span>规则引擎校验</span>
+            <span>配送规则校验</span>
             <el-tag :type="summary.feasible ? 'success' : 'danger'" size="small">
               {{ summary.feasible ? '可行' : '不可行' }}
             </el-tag>

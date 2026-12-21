@@ -60,7 +60,13 @@ export function analyzeUndirectedConnectivity(nodes = [], edges = [], centerNo =
 export function validateScenario(scenario = {}) {
   const errors = []
   const warnings = []
-  const { centerNo, nodes = [], edges = [], vehicles = [] } = scenario
+  const {
+    centerNo,
+    nodes = [],
+    edges = [],
+    maxCapacity = 100,
+    vehicleSpeed = 0.5,
+  } = scenario
 
   if (!Array.isArray(nodes) || nodes.length === 0) {
     errors.push('场景为空，请先导入配送中心与商家，或加载示例场景。')
@@ -95,13 +101,11 @@ export function validateScenario(scenario = {}) {
     }
   }
 
-  if (!Array.isArray(vehicles) || vehicles.length === 0) {
-    errors.push('请至少配置一辆配送车辆。')
+  if (!(Number(maxCapacity) > 0)) {
+    errors.push('车辆最大载重必须大于 0 kg。')
   }
-  for (const vehicle of vehicles) {
-    if (!(Number(vehicle.maxLoad) > 0)) {
-      errors.push(`车辆 ${vehicle.vehicleId} 的最大载重必须大于 0。`)
-    }
+  if (!(Number(vehicleSpeed) > 0)) {
+    errors.push('平均行驶速度必须大于 0 km/min。')
   }
 
   const nodeNos = new Set(nodes.map((node) => node.siteNo))
@@ -132,11 +136,21 @@ export function validateScenario(scenario = {}) {
     }
   }
 
-  const totalWeight = deliveryNodes.reduce((sum, node) => sum + Math.max(0, Number(node.weight) || 0), 0)
-  const totalCapacity = vehicles.reduce((sum, vehicle) => sum + Math.max(0, Number(vehicle.maxLoad) || 0), 0)
-  if (totalCapacity > 0 && totalWeight > totalCapacity) {
+  const cap = Number(maxCapacity) || 0
+  const overweightStops = deliveryNodes.filter((node) => Number(node.weight) > cap && cap > 0)
+  if (overweightStops.length > 0) {
     warnings.push(
-      `配送总重 ${totalWeight.toFixed(1)} kg 超过车队总运力 ${totalCapacity.toFixed(1)} kg，可能出现超载违规。`,
+      `以下站点单点货重超出单车最大载重 ${cap.toFixed(1)} kg：${overweightStops
+        .map((node) => `${node.siteName || node.siteNo}(${Number(node.weight).toFixed(1)}kg)`)
+        .join('、')}，将触发超载规则告警。`,
+    )
+  }
+
+  const totalWeight = deliveryNodes.reduce((sum, node) => sum + Math.max(0, Number(node.weight) || 0), 0)
+  if (cap > 0 && totalWeight > cap && overweightStops.length === 0) {
+    const trips = Math.ceil(totalWeight / cap)
+    warnings.push(
+      `总货重 ${totalWeight.toFixed(1)} kg 超过单车上限 ${cap.toFixed(1)} kg，系统将自动拆分为约 ${trips} 趟路线规划。`,
     )
   }
 

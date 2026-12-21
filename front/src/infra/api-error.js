@@ -46,14 +46,14 @@ export function normalizeApiError(error) {
     }
 
     if (error?.code === 'ECONNABORTED') {
-        return new ApiError('接口请求超时，请检查后端与算法服务是否已启动。', {
+        return new ApiError('请求超时，请检查后台服务状态后重试。', {
             code: 'TIMEOUT',
             cause: error,
         })
     }
 
     if (error?.request) {
-        return new ApiError('无法连接后端服务，请确认 Spring Boot 与算法服务已启动。', {
+        return new ApiError('无法连接服务器，请确认后台服务已正常启动。', {
             code: 'NETWORK',
             cause: error,
         })

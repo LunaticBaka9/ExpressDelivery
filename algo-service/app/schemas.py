@@ -109,22 +109,66 @@ class PlanRequest(BaseModel):
     center_no: str = Field(..., description="配送中心站点编号")
     nodes: List[NodeDTO]
     edges: List[EdgeDTO]
-    vehicles: List[VehicleDTO] = Field(default_factory=lambda: [VehicleDTO(vehicle_id="V1", max_load=100.0)])
+    max_capacity: Optional[float] = Field(default=None, gt=0, description="单车默认最大载重（kg）")
+    vehicle_speed: Optional[float] = Field(default=None, gt=0, description="平均行驶速度（km/min，默认 0.5 约 30km/h）")
+    # 向下兼容旧版多车列表；未提供时统一按 max_capacity / vehicle_speed 自动按载重切分
+    vehicles: Optional[List[VehicleDTO]] = Field(default=None)
     algorithm: Literal["GA", "SA", "GREEDY"] = Field(default="GA")
     env_features: EnvFeaturesDTO = Field(default_factory=EnvFeaturesDTO)
-    enable_prediction: bool = Field(default=True, description="是否启用 ML 预测动态修正路权与服务时长")
+    enable_prediction: bool = Field(default=True, description="是否启用动态路况评估修正通行耗时")
     ga_generations: int = Field(default=60, ge=10, le=500)
     sa_iterations: int = Field(default=200, ge=20, le=2000)
+
+
+class RouteStopNodeDTO(BaseModel):
+    order_index: int
+    site_no: str
+    site_name: str
+    site_type: str = "DELIVERY_POINT"
+    prev_site_no: Optional[str] = None
+    next_site_no: Optional[str] = None
+    weight: float = 0.0
+    priority: int = 1
+    leg_distance: float = 0.0
+    leg_time_min: float = 0.0
+    cumulative_distance: float = 0.0
+    cumulative_load: float = 0.0
+    arrival_time_min: float = 0.0
+    departure_time_min: float = 0.0
+    leg_path: List[str] = Field(default_factory=list)
 
 
 class VehicleRouteResult(BaseModel):
     vehicle_id: str
     stop_sequence: List[str]
+    stop_chain: List[RouteStopNodeDTO] = Field(default_factory=list)
     full_path: List[str]
     total_load: float
     total_distance: float
     total_time_min: float
     arrival_times: Dict[str, float]
+
+
+class RouteSnapshotDTO(BaseModel):
+    vehicle_id: str
+    stop_sequence: List[str]
+
+
+class RouteAdjustRequest(BaseModel):
+    center_no: str = Field(..., description="配送中心站点编号")
+    nodes: List[NodeDTO]
+    edges: List[EdgeDTO]
+    max_capacity: Optional[float] = Field(default=None, gt=0, description="单车默认最大载重（kg）")
+    vehicle_speed: Optional[float] = Field(default=None, gt=0, description="平均行驶速度（km/min）")
+    vehicles: Optional[List[VehicleDTO]] = Field(default=None)
+    routes: List[RouteSnapshotDTO] = Field(..., description="当前各车辆停靠序列快照")
+    target_vehicle_id: str = Field(..., description="要调整的目标车辆编号")
+    operation: Literal["INSERT_AFTER", "INSERT_BEFORE", "REMOVE", "MOVE_UP", "MOVE_DOWN", "SWAP"]
+    site_no: str = Field(..., description="被操作站点编号（插单/撤单/移动/互换站点A）")
+    anchor_site_no: Optional[str] = Field(default=None, description="参考站点编号（插单锚点或互换站点B）")
+    env_features: EnvFeaturesDTO = Field(default_factory=EnvFeaturesDTO)
+    enable_prediction: bool = Field(default=True)
+    algorithm: str = Field(default="GA")
 
 
 class RuleViolation(BaseModel):

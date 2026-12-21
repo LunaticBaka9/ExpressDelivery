@@ -35,11 +35,13 @@ class RuleEngine:
         self,
         routes: List[VehicleRouteResult],
         nodes_map: Dict[str, NodeDTO],
-        vehicles_map: Dict[str, VehicleDTO],
+        vehicles_map: Optional[Dict[str, VehicleDTO]] = None,
         dist_matrix: Optional[Dict[Tuple[str, str], float]] = None,
+        default_max_load: float = 100.0,
     ) -> RuleValidationReport:
-        """对一组多车配送路线逐条执行规则推理，返回合规报告与总惩罚分。"""
+        """对一组配送路线逐条执行规则推理，返回合规报告与总惩罚分。"""
         violations: List[RuleViolation] = []
+        v_map = vehicles_map or {}
 
         for route in routes:
             # ---------- 规则 R0：路网通车与连通性硬约束 ----------
@@ -58,15 +60,16 @@ class RuleEngine:
                         )
 
             # ---------- 规则 R1：车辆最大载重硬约束 ----------
-            vehicle = vehicles_map.get(route.vehicle_id)
-            if vehicle and route.total_load > vehicle.max_load + 1e-6:
-                over = round(route.total_load - vehicle.max_load, 2)
+            vehicle = v_map.get(route.vehicle_id)
+            max_load = vehicle.max_load if vehicle is not None else default_max_load
+            if max_load > 0 and route.total_load > max_load + 1e-6:
+                over = round(route.total_load - max_load, 2)
                 violations.append(
                     RuleViolation(
                         rule_name="CAPACITY_LIMIT",
                         severity="HARD",
                         vehicle_id=route.vehicle_id,
-                        message=f"车辆 {route.vehicle_id} 载重 {route.total_load:.1f}kg 超出上限 {vehicle.max_load:.1f}kg（超载 {over}kg）",
+                        message=f"车辆 {route.vehicle_id} 载重 {route.total_load:.1f}kg 超出上限 {max_load:.1f}kg（超载 {over}kg）",
                         penalty=self.HARD_LOAD_PENALTY + over * 10.0,
                     )
                 )

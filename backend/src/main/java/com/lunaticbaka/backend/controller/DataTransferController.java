@@ -48,7 +48,7 @@ public class DataTransferController {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", StandardCharsets.UTF_8));
         headers.setContentDisposition(ContentDisposition.attachment()
-                .filename(entity + ".csv", StandardCharsets.UTF_8).build());
+                .filename(resolveExportFileName(entity, ".csv"), StandardCharsets.UTF_8).build());
         return ResponseEntity.ok().headers(headers).body(content);
     }
 
@@ -59,7 +59,7 @@ public class DataTransferController {
         headers.setContentType(MediaType.parseMediaType(
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
         headers.setContentDisposition(ContentDisposition.attachment()
-                .filename(entity + ".xlsx", StandardCharsets.UTF_8).build());
+                .filename(resolveExportFileName(entity, ".xlsx"), StandardCharsets.UTF_8).build());
         return ResponseEntity.ok().headers(headers).body(content);
     }
 
@@ -87,6 +87,18 @@ public class DataTransferController {
         } catch (IOException ex) {
             throw new BusinessException(400, "读取上传的 Excel 文件失败: " + ex.getMessage());
         }
+    }
+
+    private String resolveExportFileName(String entity, String ext) {
+        String key = entity == null ? "" : entity.trim().toLowerCase();
+        String moduleName = switch (key) {
+            case "users" -> "用户";
+            case "products" -> "商品";
+            case "centers" -> "配送中心";
+            case "merchants" -> "商家";
+            default -> key;
+        };
+        return moduleName + "表" + ext;
     }
 
     private void validateUploadedFile(MultipartFile file, String expectedExt) {

@@ -16,6 +16,7 @@ import { createProductApi } from '../api/product-api.js'
 import { createRoadApi } from '../api/road-api.js'
 import { createUserApi } from '../api/user-api.js'
 import { createPlanApi } from '../api/plan-api.js'
+import { createDataTransferApi } from '../api/data-transfer-api.js'
 
 /**
  * @param {object} [options]
@@ -52,5 +53,6 @@ export function createAppServices({
     roads: createRoadApi(httpClient),
     users: createUserApi(httpClient),
     plan: createPlanApi(httpClient),
+    dataTransfer: createDataTransferApi(httpClient),
   }
 }

@@ -8,7 +8,6 @@
  */
 
 import { computeEuclideanDistance, createRoadEdge } from '../../domain/plan/edge-factory.js'
-import { buildVehicles } from '../../domain/plan/vehicle-factory.js'
 
 const SAMPLE_NODES = [
   {
@@ -179,7 +178,8 @@ export function createSampleScenario() {
     centerNo: 'A01',
     nodes,
     edges: buildSampleRoads(nodes),
-    vehicles: buildVehicles({ count: 3, maxLoad: 100, speedKmPerMin: 0.5 }),
+    maxCapacity: 100,
+    vehicleSpeed: 0.5,
     environment: { hourOfDay: 8, weather: 'RAINY', isWeekend: false },
     algorithm: 'GA',
   }

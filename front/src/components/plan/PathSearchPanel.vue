@@ -82,8 +82,8 @@ function handleSearch() {
     <el-card shadow="never" class="panel-card">
       <template #header>
         <div class="card-header">
-          <span>最短路径搜索（任务 1 · 纯双向无向邻接矩阵）</span>
-          <span class="card-header__hint">严格沿着通车无向道路搜索最短路径及中转节点</span>
+          <span>最短路径查询</span>
+          <span class="card-header__hint">基于当前通车路网查询两站点间的最短可达路径与中转节点</span>
         </div>
       </template>
 
@@ -132,7 +132,7 @@ function handleSearch() {
         show-icon
         :closable="false"
         :title="error.message"
-        description="请确认后端与算法服务已启动。"
+        description="服务请求失败，请确认后台调度服务正常运行后重试。"
       />
 
       <div v-if="result" class="search-result">
@@ -153,7 +153,7 @@ function handleSearch() {
             <span>路段跳数 <strong>{{ result.hopCount }}</strong></span>
             <el-tag size="small" effect="plain">算法：{{ result.algorithm }}</el-tag>
             <el-tag v-if="result.graphSummary" size="small" :type="result.graphSummary.connected ? 'success' : 'warning'" effect="plain">
-              无向图通车 {{ result.graphSummary.openEdgeCount }} 条 / 封路 {{ result.graphSummary.closedEdgeCount }} 条
+              当前通车 {{ result.graphSummary.openEdgeCount }} 条 / 封路 {{ result.graphSummary.closedEdgeCount }} 条
             </el-tag>
           </div>
           <div class="path-chain">
@@ -171,7 +171,7 @@ function handleSearch() {
             size="small"
             class="segment-table"
           >
-            <el-table-column label="路段（双向无向）" min-width="180">
+            <el-table-column label="途径路段" min-width="180">
               <template #default="{ row }">
                 {{ nodeMap.get(row.fromNo)?.siteName || row.fromNo }} ({{ row.fromNo }})
                 →
@@ -199,7 +199,7 @@ function handleSearch() {
     <el-card shadow="never" class="panel-card">
       <template #header>
         <div class="card-header">
-          <span>无向路网与最短路径预览</span>
+          <span>路网与路径预览</span>
           <span class="card-header__hint">绿色起点 / 橙色中转 / 红色终点，虚线为封路</span>
         </div>
       </template>

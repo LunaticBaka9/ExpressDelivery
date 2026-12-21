@@ -8,11 +8,14 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 /**
- * 自定义核心数据结构（二）：二叉最大优先队列 / 最大堆（OrderPriorityHeap）
+ * 【数据结构：动态数组（Array）+ 优先队列（二叉最大堆 Max-Heap）】
+ *
+ * <p>自定义核心数据结构（二）：二叉最大优先队列 / 最大堆（OrderPriorityHeap）
  *
  * <p>设计理由与业务对应：
  * 快递分拨场景中，运单到达顺序与紧急程度并不一致（VIP/加急件、临近最晚送达时间窗的运单必须优先派发）。
- * 手写基于完全二叉树数组表示的最大堆，按综合紧急权值维护堆序：
+ * 底层使用动态数组 {@code DispatchItem[] heap} 按完全二叉树层序存储（父节点 (i-1)/2，左右子节点 2i+1 / 2i+2），
+ * 按综合紧急权值维护最大堆性质，并在容量不足时自动 2 倍扩容：
  * - 新运单入队（offer）通过上浮 siftUp 实现 O(log n) 插入；
  * - 调度员提取最紧急运单（poll）通过下沉 siftDown 实现 O(log n) 出队；
  * - 随时查看当前最紧急运单（peek）仅需 O(1)。

@@ -16,36 +16,36 @@ import { Van } from '@element-plus/icons-vue'
         <p class="auth-eyebrow">EXPRESS DELIVERY SYSTEM</p>
         <h1 class="auth-title">快送智配路径规划平台</h1>
         <p class="auth-desc">
-          面向小规模城市配送网络的智能路径规划、约束推理与多角色调度管理系统。
+          面向同城快递与区域配送网点的路线调度、运力管理与协同运营平台。
         </p>
 
         <div class="auth-feature-list">
           <div class="auth-feature-item">
             <span class="auth-feature-code">01</span>
             <div>
-              <strong>核心数据结构驱动</strong>
-              <p>带权邻接表图、二叉最大堆、动态扩容哈希表与双向轨迹链表</p>
+              <strong>网点与路网管理</strong>
+              <p>统一维护配送中心、合作商家、商品库存及道路通车状态</p>
             </div>
           </div>
           <div class="auth-feature-item">
             <span class="auth-feature-code">02</span>
             <div>
-              <strong>智能优化与拥堵预测</strong>
-              <p>集成 Dijkstra / A* 搜索、GA / SA 优化、规则推理与随机森林预测</p>
+              <strong>配送调度与路线规划</strong>
+              <p>综合车辆载重、配送时段、优先级与路况评估，生成高效配送方案</p>
             </div>
           </div>
           <div class="auth-feature-item">
             <span class="auth-feature-code">03</span>
             <div>
-              <strong>多角色协同与数据持久化</strong>
-              <p>管理员、合作商家与配送员分级权限，支持混合持久化与表格导入导出</p>
+              <strong>多角色协同与数据管理</strong>
+              <p>支持管理员、合作商家与配送员分级权限，提供 Excel 表格批量导入导出</p>
             </div>
           </div>
         </div>
       </div>
 
       <footer class="auth-brand-panel__footer">
-        <span>Vue 3 + Vue Router (History) + Spring Boot + FastAPI</span>
+        <span>快送智配 · 城市配送调度管理平台</span>
       </footer>
     </section>
 

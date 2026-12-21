@@ -5,6 +5,7 @@ import com.lunaticbaka.backend.common.Result;
 import com.lunaticbaka.backend.dto.plan.ConnectivityCheckRequest;
 import com.lunaticbaka.backend.dto.plan.DeliveryPlanRequest;
 import com.lunaticbaka.backend.dto.plan.PathSearchRequest;
+import com.lunaticbaka.backend.dto.plan.RouteAdjustRequest;
 import com.lunaticbaka.backend.service.PlanOrchestrationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -34,5 +35,11 @@ public class PlanController {
     @RequireRoles
     public Result<Map<String, Object>> runPlan(@RequestBody DeliveryPlanRequest request) {
         return Result.success(planOrchestrationService.runPlan(request));
+    }
+
+    @PostMapping("/route/adjust")
+    @RequireRoles
+    public Result<Map<String, Object>> adjustRoute(@RequestBody RouteAdjustRequest request) {
+        return Result.success(planOrchestrationService.adjustRoute(request));
     }
 }

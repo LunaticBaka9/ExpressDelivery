@@ -46,6 +46,10 @@ public class AlgoClientService {
         return postForMap("/api/algo/plan", requestBody);
     }
 
+    public Map<String, Object> adjustRoute(Object requestBody) {
+        return postForMap("/api/algo/route/adjust", requestBody);
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> postForMap(String uri, Object requestBody) {
         try {

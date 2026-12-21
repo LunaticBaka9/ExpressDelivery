@@ -5,6 +5,7 @@ import com.lunaticbaka.backend.auth.RoleConstants;
 import com.lunaticbaka.backend.common.Result;
 import com.lunaticbaka.backend.entity.RoadEdge;
 import com.lunaticbaka.backend.service.RoadEdgeService;
+import com.lunaticbaka.backend.service.RoadOperationHistoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +20,7 @@ import java.util.Map;
 public class RoadEdgeController {
 
     private final RoadEdgeService roadEdgeService;
+    private final RoadOperationHistoryService roadOperationHistoryService;
 
     @GetMapping
     @RequireRoles
@@ -68,5 +70,22 @@ public class RoadEdgeController {
     public Result<Void> delete(@PathVariable Long id) {
         boolean removed = roadEdgeService.removeById(id);
         return removed ? Result.success() : Result.error(404, "路段不存在");
+    }
+
+    /** 查看待撤销的封路/通车操作历史（栈顶为最近一次操作） */
+    @GetMapping("/history")
+    @RequireRoles
+    public Result<Map<String, Object>> history() {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("pendingUndo", roadOperationHistoryService.listHistory());
+        payload.put("metrics", roadOperationHistoryService.inspectMetrics());
+        return Result.success(payload);
+    }
+
+    /** 撤销最近一次封路/通车操作（顺序栈 LIFO 出栈回滚） */
+    @PostMapping("/undo")
+    @RequireRoles({RoleConstants.ADMIN})
+    public Result<RoadOperationHistoryService.RoadStatusChange> undoLast() {
+        return Result.success("已撤销最近一次路网状态变更", roadOperationHistoryService.undoLast());
     }
 }

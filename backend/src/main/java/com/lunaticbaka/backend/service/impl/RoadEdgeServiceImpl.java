@@ -5,6 +5,7 @@ import com.lunaticbaka.backend.common.BusinessException;
 import com.lunaticbaka.backend.entity.RoadEdge;
 import com.lunaticbaka.backend.mapper.RoadEdgeMapper;
 import com.lunaticbaka.backend.service.RoadEdgeService;
+import com.lunaticbaka.backend.service.RoadOperationHistoryService;
 import com.lunaticbaka.backend.storage.JsonFileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class RoadEdgeServiceImpl implements RoadEdgeService {
 
     private final RoadEdgeMapper roadEdgeMapper;
     private final JsonFileStorageService fileStorageService;
+    private final RoadOperationHistoryService roadOperationHistoryService;
 
     @Override
     public List<RoadEdge> list() {
@@ -67,10 +69,13 @@ public class RoadEdgeServiceImpl implements RoadEdgeService {
         if (status == null || (status != 0 && status != 1)) {
             throw new BusinessException(400, "道路通车状态必须为 1（通车）或 0（封路）");
         }
+        // 【栈的应用】记录变更前后状态入栈，支持后续撤销最近一次封路/通车操作
+        Integer previousStatus = existing.getStatus();
         existing.setStatus(status);
         existing.setUpdateTime(LocalDateTime.now());
         roadEdgeMapper.updateById(existing);
         syncRoadsFile();
+        roadOperationHistoryService.recordStatusChange(existing, previousStatus, status, "ADMIN");
         return existing;
     }
 

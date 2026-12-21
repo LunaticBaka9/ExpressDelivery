@@ -38,14 +38,38 @@ function normalizeRuleReport(report) {
   }
 }
 
+function normalizeStopChainNode(item, index) {
+  return {
+    orderIndex: toNumber(item.order_index, index),
+    siteNo: item.site_no ?? '',
+    siteName: item.site_name ?? item.site_no ?? '',
+    siteType: item.site_type ?? 'DELIVERY_POINT',
+    prevSiteNo: item.prev_site_no ?? null,
+    nextSiteNo: item.next_site_no ?? null,
+    weight: toNumber(item.weight),
+    priority: toNumber(item.priority, 1),
+    legDistance: toNumber(item.leg_distance),
+    legTimeMin: toNumber(item.leg_time_min),
+    cumulativeDistance: toNumber(item.cumulative_distance),
+    cumulativeLoad: toNumber(item.cumulative_load),
+    arrivalTimeMin: toNumber(item.arrival_time_min),
+    departureTimeMin: toNumber(item.departure_time_min),
+    legPath: Array.isArray(item.leg_path) ? [...item.leg_path] : [],
+  }
+}
+
 function normalizeRoute(route) {
   const stopSequence = Array.isArray(route.stop_sequence) ? route.stop_sequence : []
   const fullPath = Array.isArray(route.full_path) && route.full_path.length > 0 ? route.full_path : stopSequence
   const arrivalTimes = route.arrival_times && typeof route.arrival_times === 'object' ? route.arrival_times : {}
+  const stopChain = Array.isArray(route.stop_chain)
+    ? route.stop_chain.map(normalizeStopChainNode)
+    : []
 
   return {
     vehicleId: route.vehicle_id ?? '',
     stopSequence,
+    stopChain,
     fullPath,
     totalLoad: toNumber(route.total_load),
     totalDistance: toNumber(route.total_distance),

@@ -20,11 +20,11 @@ export const WEATHER_OPTIONS = [
   { label: '雪天', value: 'SNOWY' },
 ]
 
-/** 优化算法选项 */
+/** 调度策略选项 */
 export const ALGORITHM_OPTIONS = [
-  { label: '遗传算法 GA', value: 'GA', hint: '种群进化搜索，适合多站点组合优化' },
-  { label: '模拟退火 SA', value: 'SA', hint: '概率跳出局部最优，迭代速度快' },
-  { label: '贪心算法 GREEDY', value: 'GREEDY', hint: '按最近距离逐步扩展，用作对照基线' },
+  { label: '均衡优化 (GA)', value: 'GA', hint: '适合多站点组合调度，兼顾总里程与时限约束' },
+  { label: '快速寻优 (SA)', value: 'SA', hint: '计算响应较快，适合常规规模路线调整' },
+  { label: '就近优先 (Greedy)', value: 'GREEDY', hint: '按就近与优先级顺序快速排线，适合作为基线对照' },
 ]
 
 /** 规则违规等级标签 */
