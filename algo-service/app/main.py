@@ -6,11 +6,13 @@ algo-service 微服务入口模块（FastAPI）
     上游 Spring Boot 后端负责从数据库读取业务实体并组装成 JSON（节点、路段、车辆、环境特征），
     通过 HTTP POST 发送到本服务，本服务完成五大 AI 模块计算后返回结构化规划结果。
 
-对外暴露的 4 个端点：
+对外暴露的端点：
     1. GET  /health                  -> 服务存活探针
     2. POST /api/algo/connectivity   -> 无向图路网连通性与通车状态检查（BFS/DFS）
     3. POST /api/algo/search         -> 单次最短路径搜索（支持 Dijkstra / A*）
     4. POST /api/algo/plan           -> 综合配送规划（串联 预测 -> 搜索 -> 优化 -> 规则推理）
+    5. POST /api/algo/route/adjust -> 路线调整
+    6. POST /api/algo/demo/{mode} -> 只读算法分析
 """
 
 from fastapi import FastAPI, HTTPException
@@ -26,6 +28,7 @@ from app.schemas import (
     SearchResponse,
 )
 from app.search.pathfinder import PathFinder
+from app.analysis import router as analysis_router
 
 app = FastAPI(
     title="ExpressDelivery Algorithm Service",
@@ -48,6 +51,8 @@ def health_check():
     """健康检查接口，用于确认算法微服务已正常启动。"""
     return {"status": "ok", "service": "algo-service"}
 
+
+app.include_router(analysis_router)
 
 @app.post("/api/algo/connectivity", response_model=ConnectivityResponse)
 def check_connectivity(req: ConnectivityRequest):

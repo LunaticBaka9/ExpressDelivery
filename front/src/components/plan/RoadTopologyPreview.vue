@@ -8,6 +8,7 @@ import { buildRouteMapModel } from '../../domain/plan/route-geometry.js'
 import { undirectedEdgeKey } from '../../domain/plan/edge-factory.js'
 
 const props = defineProps({
+  replay: Object,
   /** 站点列表 */
   nodes: { type: Array, default: () => [] },
   /** 无向道路列表 */
@@ -58,7 +59,7 @@ const hasClosed = computed(() => roadItems.value.some((road) => road.isClosed))
 const hasUnreachable = computed(() => unreachableSet.value.size > 0)
 
 function handleRoadClick(road) {
-  if (road.index >= 0) {
+  if (!props.replay && road.index >= 0) {
     emit('toggle-edge', road.index)
   }
 }
@@ -92,7 +93,7 @@ function handleRoadClick(road) {
           >
             <title>
               {{ road.fromNo }} ↔ {{ road.toNo }}（{{ road.distance.toFixed(2) }} km ·
-              {{ road.isClosed ? '封路断开' : '双向通车' }}）点击切换状态
+              {{ road.isClosed ? '封路断开' : '双向通车' }}）{{ replay ? '' : '点击切换状态' }}
             </title>
 
             <!-- 宽热区，便于点击和悬停 -->
@@ -123,6 +124,8 @@ function handleRoadClick(road) {
               :opacity="road.isClosed ? 0.85 : road.isHighlighted ? 1 : 0.72"
             />
 
+            <line v-if="replay?.roads.has(road.key)" :x1="road.x1" :y1="road.y1"
+              :x2="road.x2" :y2="road.y2" stroke="#dc2626" stroke-width="4" />
             <!-- 封路断开标记（中点红叉） -->
             <g v-if="road.isClosed" :transform="`translate(${road.mx}, ${road.my})`">
               <circle r="7.5" fill="#fef2f2" stroke="#ef4444" stroke-width="1.4" />
@@ -170,7 +173,11 @@ function handleRoadClick(road) {
           />
 
           <circle
-            v-if="site.isCenter"
+            v-if="replay" :cx="site.x" :cy="site.y" r="9"
+            :fill="replay.colors.get(site.siteNo) || '#94a3b8'" stroke="white" stroke-width="2"
+          />
+          <circle
+            v-else-if="site.isCenter"
             :cx="site.x"
             :cy="site.y"
             r="7.5"
@@ -197,13 +204,13 @@ function handleRoadClick(road) {
               'topo-preview__label--unreachable': unreachableSet.has(site.siteNo),
             }"
           >
-            {{ site.siteNo }} {{ site.siteName }}
+            {{ site.siteNo }} {{ replay ? '' : site.siteName }}
           </text>
         </g>
         </svg>
       </div>
 
-      <div class="topo-preview__bar">
+      <div v-if="!replay" class="topo-preview__bar">
         <div class="topo-preview__legend">
           <span class="topo-preview__legend-item">
             <i class="legend-line legend-line--open" />通车

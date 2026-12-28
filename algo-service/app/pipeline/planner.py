@@ -49,7 +49,7 @@ def _resolve_capacity_and_speed(
     return 100.0, (vehicle_speed if vehicle_speed is not None else 0.5), []
 
 
-def run_delivery_plan(req: PlanRequest) -> PlanResponse:
+def prepare_plan(req: PlanRequest):
     """串联“路况评估 -> 无向图搜索 -> 智能优化 -> 链表解码 -> 规则校验”的端到端规划流水线。"""
     delivery_nos = [
         n.site_no for n in req.nodes
@@ -85,45 +85,24 @@ def run_delivery_plan(req: PlanRequest) -> PlanResponse:
         raise ValueError("有配送需求的站点不可达: " + "、".join(unreachable))
     rule_engine = RuleEngine()
 
-    if req.algorithm == "GA":
-        best_order, history = solve_ga(
-            delivery_nos,
-            req.center_no,
-            nodes_map,
-            legacy_vehicles,
-            dist_matrix,
-            time_matrix,
-            path_matrix,
-            rule_engine,
-            generations=req.ga_generations,
-            max_capacity=max_capacity,
-        )
-    elif req.algorithm == "SA":
-        best_order, history = solve_sa(
-            delivery_nos,
-            req.center_no,
-            nodes_map,
-            legacy_vehicles,
-            dist_matrix,
-            time_matrix,
-            path_matrix,
-            rule_engine,
-            iterations=req.sa_iterations,
-            max_capacity=max_capacity,
-        )
-    else:
-        best_order, history = solve_greedy(
-            delivery_nos,
-            req.center_no,
-            nodes_map,
-            legacy_vehicles,
-            dist_matrix,
-            time_matrix,
-            path_matrix,
-            rule_engine,
-            max_capacity=max_capacity,
-        )
+    return pathfinder, max_capacity, (delivery_nos, req.center_no, nodes_map, legacy_vehicles, dist_matrix, time_matrix, path_matrix, rule_engine)
 
+
+def solve_prepared(req, prepared, trace=None):
+    _, capacity, args = prepared
+    if req.algorithm == "GA":
+        return solve_ga(*args, generations=req.ga_generations, max_capacity=capacity, trace=trace)
+    if req.algorithm == "SA":
+        return solve_sa(*args, iterations=req.sa_iterations, max_capacity=capacity, trace=trace)
+    return solve_greedy(*args, max_capacity=capacity)
+
+
+def run_delivery_plan(req: PlanRequest) -> PlanResponse:
+    prepared = prepare_plan(req)
+    pathfinder, max_capacity, args = prepared
+    _, _, nodes_map, legacy_vehicles, dist_matrix, time_matrix, path_matrix, rule_engine = args
+    traffic_factor = pathfinder.traffic_factor
+    best_order, history = solve_prepared(req, prepared)
     _, total_dist, total_time, routes = decode_and_evaluate(
         best_order,
         req.center_no,

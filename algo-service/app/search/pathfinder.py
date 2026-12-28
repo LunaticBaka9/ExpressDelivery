@@ -221,7 +221,7 @@ class PathFinder:
         )
 
     def shortest_path(
-        self, start_no: str, end_no: str, algorithm: str = "dijkstra"
+        self, start_no: str, end_no: str, algorithm: str = "dijkstra", *, trace=None
     ) -> Tuple[bool, List[str], float, float, List[PathSegmentDTO]]:
         """
         严格基于无向对称邻接矩阵执行 Dijkstra / A* 最短路径搜索。
@@ -243,11 +243,22 @@ class PathFinder:
         time_arr[start_idx] = 0.0
         pq: List[Tuple[float, int]] = [(0.0, start_idx)]
 
+        def snapshot(event, u, **detail):
+            trace.append(dict(event=event, u=u, queue=sorted(pq),
+                              dist=[None if x == INF else x for x in dist],
+                              parent=parent.copy(), visited=visited.copy(), **detail))
+
+        if trace is not None:
+            snapshot("初始化", start_idx)
         while pq:
             _, u = heapq.heappop(pq)
             if visited[u]:
+                if trace is not None:
+                    snapshot("跳过过期队项", u)
                 continue
             visited[u] = True
+            if trace is not None:
+                snapshot("确定最短距离", u)
             if u == end_idx:
                 break
 
@@ -258,12 +269,16 @@ class PathFinder:
                 if v == u or visited[v] or w_dist >= INF:
                     continue
                 new_dist = dist[u] + w_dist
-                if new_dist < dist[v]:
+                old = dist[v]
+                if new_dist < old:
                     dist[v] = new_dist
                     time_arr[v] = time_arr[u] + row_time[v]
                     parent[v] = u
                     f_score = new_dist + (self._heuristic(v, end_idx) if algorithm == "astar" else 0.0)
                     heapq.heappush(pq, (f_score, v))
+                if trace is not None:
+                    snapshot("更新距离和前驱" if new_dist < old else "保留原距离", u,
+                             v=v, old=None if old == INF else old, weight=w_dist, candidate=new_dist)
 
         if dist[end_idx] >= INF:
             return False, [], INF, INF, []
@@ -272,6 +287,8 @@ class PathFinder:
         cur = end_idx
         while cur != -1:
             idx_path.append(cur)
+            if trace is not None:
+                snapshot("回溯路径", cur, path=[self.idx_to_site[i] for i in reversed(idx_path)])
             cur = parent[cur]
         idx_path.reverse()
 

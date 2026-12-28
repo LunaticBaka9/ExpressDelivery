@@ -53,7 +53,7 @@ export function createAppServices({
     products: createProductApi(httpClient),
     roads: createRoadApi(httpClient),
     users: createUserApi(httpClient),
-    plan: createPlanApi(httpClient),
+    plan: createPlanApi(httpClient, () => authStore.getToken()),
     dataTransfer: createDataTransferApi(httpClient),
     waybills: createWaybillApi(httpClient),
   }

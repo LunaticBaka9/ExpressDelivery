@@ -69,4 +69,8 @@ public class AlgoClientService {
             throw new BusinessException(503, "无法连接算法微服务，请确认 algo-service 已启动: " + ex.getMessage());
         }
     }
+
+    public Map<String, Object> analyze(String mode, Object body) {
+        return postForMap("/api/algo/demo/" + mode, body);
+    }
 }

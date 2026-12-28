@@ -8,11 +8,22 @@
  *   POST /plan/route/adjust body: RouteAdjustRequest  -> PlanResponse
  */
 
-export function createPlanApi(http) {
+export function createPlanApi(http, session = () => null) {
+  let recent
+
   return {
-    /** @param {object} request 由 domain/plan/plan-request.js 构建的规划请求体 */
-    runPlan(request) {
-      return http.post('/plan/run', request)
+    // 仅缓存当前会话最近一次成功提交的规划输入，供分析页只读复用。
+    analyze(mode, input) {
+      return http.post('/plan/demo/' + mode, input)
+    },
+    lastScenario() {
+      return recent?.session === session() ? recent?.request : null
+    },
+    async runPlan(request) {
+      const owner = session()
+      const result = await http.post('/plan/run', request)
+      recent = { session: owner, request }
+      return result
     },
     /** @param {object} request 由 domain/plan/plan-request.js 构建的最短路径请求体 */
     searchPath(request) {

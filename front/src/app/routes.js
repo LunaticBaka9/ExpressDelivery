@@ -81,6 +81,19 @@ export const routes = [
         },
       },
       {
+        path: 'algorithms',
+        name: 'algorithm-analysis',
+        component: () => import('../views/AlgorithmAnalysisView.vue'),
+        meta: {
+          title: '算法设计分析',
+          subtitle: '回放最短路径搜索与配送优化过程，对比同一场景下的求解结果',
+          icon: 'DataAnalysis',
+          nav: true,
+          requiresAuth: true,
+          roles: ['ADMIN'],
+        },
+      },
+      {
         path: 'waybills',
         name: 'waybills',
         component: () => import('../views/WaybillManagementView.vue'),

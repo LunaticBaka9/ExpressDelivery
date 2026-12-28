@@ -260,6 +260,7 @@ def solve_ga(
     generations: int = 60,
     pop_size: int = 24,
     max_capacity: float = 100.0,
+    *, trace=None,
 ) -> Tuple[List[str], List[float]]:
     if len(delivery_nos) <= 1:
         cost, _, _, _ = decode_and_evaluate(
@@ -316,6 +317,8 @@ def solve_ga(
         history.append(round(best_cost, 2))
 
         elites = [list(x[1]) for x in scored[: max(2, pop_size // 4)]]
+        if trace is not None:
+            trace.generation(scored, len(elites), best_ind, best_cost)
         new_pop = list(elites)
 
         while len(new_pop) < pop_size:
@@ -330,10 +333,14 @@ def solve_ga(
                     child[i] = fill[f_idx]
                     f_idx += 1
 
+            swap = None
             if rng.random() < 0.25:
                 i, j = rng.sample(range(len(child)), 2)
                 child[i], child[j] = child[j], child[i]
 
+                swap = (i, j)
+            if trace is not None:
+                trace.child(p1, p2, a, b, child, swap)
             new_pop.append(child)
 
         population = new_pop
@@ -352,6 +359,7 @@ def solve_sa(
     rule_engine: RuleEngine,
     iterations: int = 200,
     max_capacity: float = 100.0,
+    *, trace=None,
 ) -> Tuple[List[str], List[float]]:
     if len(delivery_nos) <= 1:
         cost, _, _, _ = decode_and_evaluate(
@@ -414,11 +422,20 @@ def solve_sa(
         )[0]
         delta = cand_cost - cur_cost
 
-        if delta < 0 or rng.random() < math.exp(-delta / max(temp, 1e-6)):
+        draw = None if delta < 0 else rng.random()
+        probability = 1.0 if delta < 0 else math.exp(-delta / max(temp, 1e-6))
+        accepted = draw is None or draw < probability
+        if trace is not None:
+            trace.append(dict(current=cur, cost=cur_cost, candidate=cand, candidateCost=cand_cost,
+                              swap=(i, j), delta=delta, probability=probability, draw=draw,
+                              accepted=accepted, temperature=temp, improved=cand_cost < best_cost))
+        if accepted:
             cur, cur_cost = cand, cand_cost
             if cur_cost < best_cost:
                 best, best_cost = list(cur), cur_cost
 
+        if trace is not None:
+            trace[-1].update(best=best, bestCost=best_cost, after=cur_cost)
         temp *= cooling
         history.append(round(best_cost, 2))
 

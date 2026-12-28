@@ -54,7 +54,7 @@ public class PlanOrchestrationService {
         return algoClientService.checkConnectivity(request);
     }
 
-    public Map<String, Object> runPlan(DeliveryPlanRequest request) {
+    private void normalizePlan(DeliveryPlanRequest request) {
         if (request == null || request.getNodes() == null || request.getNodes().isEmpty()) {
             throw new BusinessException(400, "规划节点列表不能为空");
         }
@@ -66,6 +66,17 @@ public class PlanOrchestrationService {
         request.setVehicleSpeed(speed);
         request.setMaxCapacity(capacity);
         request.setEdges(normalizeUndirectedEdges(request.getEdges(), speed));
+    }
+
+    public Map<String, Object> analyze(String mode, AnalysisRequest input) {
+        if (input.plan() != null) {
+            normalizePlan(input.plan());
+        }
+        return algoClientService.analyze(mode, input);
+    }
+
+    public Map<String, Object> runPlan(DeliveryPlanRequest request) {
+        normalizePlan(request);
         return algoClientService.runPlan(request);
     }
 
