@@ -1,2 +1,0 @@
-# 独立GUI、离屏绘图与PNG导出依赖；Tkinter由系统Python提供。
-matplotlib>=3.8
